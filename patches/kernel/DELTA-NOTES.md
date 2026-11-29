@@ -379,3 +379,28 @@ asserts each invariant and aborts on violation. Their deltas are *selections* an
 - Invariants: HifAhbISR wake_up call unchanged; "WLAN AHB ISR"/"WLAN TX THREAD" names unchanged;
   HifAhbPltmSuspend/Resume untouched; q5_defconfig CONSYS_6582 selection unchanged.
 - Rationale: .specs/bob-m5-power-audio-spec.md §1.1 item 3, §2 (W1/K4); revert criterion §8 R3.
+
+## D47 (m6 stable-mac: deterministic WLAN fallback MAC from boot eMMC CID)
+- Problem: fallback MAC derived from uptime (wlan_lib.c dynamic branch) —
+  UniFi saw three 00:08:22:xx:xx:xx addresses in one evening; D43's /data file
+  fallback is unreachable before the /data mount at cold boot.
+- Change: gl_kal.c replaces q5ReadPersistentNetworkAddress() with
+  q5DeriveStableNetworkAddress() (eMMC CID/PSN-derived 02:XX:PSN32); sd.c gains
+  exported msdc_get_boot_emmc_cid() helper (msdc_get_host(MSDC_EMMC, MSDC_BOOT_EN, 0)
+  + raw_cid/cid.serial snapshot). wlanUpdateNetworkAddress() untouched; uptime
+  branch remains as last-ditch only.
+- Invariants asserted by build/83 gates:
+  (1) /data/misc/wifi/q5-stable-mac and q5ReadPersistentNetworkAddress absent from
+      gl_kal.c (greps must FAIL);
+  (2) q5DeriveStableNetworkAddress present; precedence ladder in
+      kalRetrieveNetworkAddress intact (factory/eFUSE/override still win);
+  (3) msdc_get_boot_emmc_cid present and EXPORT_SYMBOLed in sd.c;
+  (4) wlan_lib.c uptime branch + fgIsEmbbededMacAddrValid assignment unchanged
+      (greps must FIND);
+  (5) D47.patch touches exactly gl_kal.c + sd.c; no arch/arm/configs hunk;
+  (6) m5 invariants (D45/D46 gate block, test_kpd_filter.py, touch-key protocol
+      gate) all re-run and pass; q5_defconfig diff vs d46 build EMPTY;
+  (7) build/test_wifi_mac.py host suite passes incl. hardcoded live-unit fixture
+      02:30:03:a1:05:60 for CID 90014a4838473264040503a105605119.
+- Rationale: .specs/bob-m6-stable-mac-spec.md §2–§4 (ADR-m6-CID / ADR-m6-DERIVE /
+  ADR-m6-PLACE). Root cause: .specs/hermes-brief-v1.0.3-stable-mac.md.

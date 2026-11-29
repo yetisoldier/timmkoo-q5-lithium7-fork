@@ -6,7 +6,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 checkout=$(realpath "${1:?kernel checkout required}")
 base_boot=$(realpath "${2:?backed-up Android-v0 MTK boot image required}")
 tag=${Q5_KERNEL_TAG:-d39}
-case "$tag" in d36|d37|d38|d39|d40|d41|d42|d43|d46) ;; *) echo "Unsupported kernel tag" >&2; exit 1;; esac
+case "$tag" in d36|d37|d38|d39|d40|d41|d42|d43|d46|d47) ;; *) echo "Unsupported kernel tag" >&2; exit 1;; esac
 work=${Q5_BUILD_WORK:-"$repo/work/$tag"}
 mkdir -p "$repo/out"
 python3 "$repo/build/prepare_kernel.py" "$checkout" "$work" --series "$repo/build/kernel-$tag.series" > "$repo/out/$tag-prepare.log"
@@ -24,10 +24,10 @@ if [ "$tag" != d36 ] && [ "$tag" != d37 ] && [ "$tag" != d38 ]; then
 else
     python3 "$repo/build/test_touch_key_protocol.py" "$kernel" --legacy-reporting
 fi
-if [ "$tag" = d43 ]; then
+if [ "$tag" = d43 ] || [ "$tag" = d47 ]; then
     python3 "$repo/build/test_wifi_mac.py" "$kernel"
 fi
-if [ "$tag" = d46 ]; then
+if [ "$tag" = d46 ] || [ "$tag" = d47 ]; then
     # D45/D46 invariant gates (patches/kernel/DELTA-NOTES.md entries — build
     # aborts on any failure; spec .specs/bob-m5-power-audio-spec.md §5.1.1–§5.1.3).
     # (1) the PMIC rstkey→VOLDOWN map is gone from the Q5 board header.
@@ -89,6 +89,48 @@ if [ "$tag" = d46 ]; then
         "$kernel/arch/arm/configs/q5_defconfig"
     # G-B2: the kpd glitch-filter host test (runs before the zImage build).
     python3 "$repo/build/test_kpd_filter.py" "$kernel"
+fi
+if [ "$tag" = d47 ]; then
+    # D47 gates (m6 stable-mac — build aborts on any failure;
+    # spec .specs/bob-m6-stable-mac-spec.md §5.6; the wifi-mac host test
+    # (gates 9–10) already ran above via the shared d43/d47 branch).
+    gl_kal="$kernel/drivers/misc/mediatek/connectivity/conn_soc/drv_wlan/mt_wifi/wlan/os/linux/gl_kal.c"
+    sd="$kernel/drivers/misc/mediatek/mmc-host/mt6582/sd.c"
+    wlan_lib="$kernel/drivers/misc/mediatek/connectivity/conn_soc/drv_wlan/mt_wifi/wlan/common/wlan_lib.c"
+    # (1) consumer present in gl_kal.c.
+    grep -q 'q5DeriveStableNetworkAddress' "$gl_kal"
+    # (2) D43 /data file read fully removed from the kernel (targeted greps
+    # must FAIL; gl_kal.c legitimately keeps its other filp_open users).
+    # NOTE: '! grep' under 'set -e' is exempt from errexit (inverted status),
+    # so every must-NOT-find gate carries an explicit abort clause.
+    ! grep -q '/data/misc/wifi/q5-stable-mac' "$gl_kal" \
+        || { echo "D47 gate (2): /data/misc/wifi/q5-stable-mac must be gone from gl_kal.c" >&2; exit 1; }
+    ! grep -q 'q5ReadPersistentNetworkAddress' "$gl_kal" \
+        || { echo "D47 gate (2): q5ReadPersistentNetworkAddress must be gone from gl_kal.c" >&2; exit 1; }
+    # (3) producer present and exported in sd.c.
+    grep -q 'int msdc_get_boot_emmc_cid' "$sd"
+    grep -q 'EXPORT_SYMBOL(msdc_get_boot_emmc_cid)' "$sd"
+    # (4) precedence ladder intact in kalRetrieveNetworkAddress
+    # (factory/eFUSE/override still win).
+    grep -q 'return q5DeriveStableNetworkAddress(prMacAddr);' "$gl_kal"
+    grep -q 'return FALSE; /\* The caller will retain the valid eFUSE address. \*/' "$gl_kal"
+    # (5) wlan_lib.c last-ditch uptime branch untouched (greps must FIND).
+    grep -q 'u4SysTime = kalGetTimeTick();' "$wlan_lib"
+    grep -q 'kalMemCopy(&rMacAddr\[3\], &u4SysTime, 3);' "$wlan_lib"
+    grep -q 'rMacAddr\[1\] = 0x08;' "$wlan_lib"
+    grep -q 'fgIsEmbbededMacAddrValid   = (BOOLEAN)prEventNicCapability->ucMacAddrValid;' "$wlan_lib"
+    # (6) scope gate: the patch's file set is exactly the permitted two.
+    files=$(grep '^--- a/' "$repo/patches/kernel/D47-stable-emmc-mac.patch" | sort -u)
+    expect=$(printf '%s\n' \
+      '--- a/drivers/misc/mediatek/connectivity/conn_soc/drv_wlan/mt_wifi/wlan/os/linux/gl_kal.c' \
+      '--- a/drivers/misc/mediatek/mmc-host/mt6582/sd.c' | sort)
+    [ "$files" = "$expect" ] || { echo "D47 scope gate failed" >&2; exit 1; }
+    # (7) no defconfig layer at hunk level.
+    ! grep -q -- '^--- a/arch/arm/configs/' "$repo/patches/kernel/D47-stable-emmc-mac.patch" \
+        || { echo "D47 gate (7): patch must not touch arch/arm/configs/" >&2; exit 1; }
+    # (8) config-drift outcome asserts.
+    grep -q '^CONFIG_MTK_COMBO_CHIP="CONSYS_6582"$' "$kernel/arch/arm/configs/q5_defconfig"
+    grep -q '^CONFIG_MMC=y$' "$work/build/.config"
 fi
 export KBUILD_BUILD_USER=codex KBUILD_BUILD_HOST="q5-$tag" KBUILD_BUILD_VERSION=1
 export KBUILD_BUILD_TIMESTAMP='2026-11-26 17:00:00 UTC'

@@ -1,0 +1,127 @@
+--- a/drivers/misc/mediatek/mmc-host/mt6582/sd.c
++++ b/drivers/misc/mediatek/mmc-host/mt6582/sd.c
+@@ -8909,6 +8909,33 @@
+ }
+ EXPORT_SYMBOL(msdc_get_host);
+ 
++/*
++ * Q5 (m6 stable-mac, D47): expose the boot eMMC card identity (raw CID words and
++ * decoded product serial number) as a stable seed for the WLAN driver's
++ * deterministic fallback MAC (see q5DeriveStableNetworkAddress() in the conn_soc
++ * gl_kal.c). msdc_get_host(MSDC_EMMC, MSDC_BOOT_EN, 0) resolves to msdc0 on q5
++ * (arch/arm/mach-mt6582/q5/core/board.c msdc0_hw: host_function = MSDC_EMMC,
++ * boot = MSDC_BOOT_EN). card->raw_cid and card->cid.serial are decoded once at
++ * probe (mmc_init_card -> mmc_decode_cid) and never change afterwards, so this
++ * lock-free snapshot is safe and never issues MMC I/O.
++ *
++ * Returns 0 on success, -ENODEV while/if the boot eMMC is not enumerated.
++ */
++int msdc_get_boot_emmc_cid(unsigned int raw_cid[4], unsigned int *psn)
++{
++    struct msdc_host *host = msdc_get_host(MSDC_EMMC, MSDC_BOOT_EN, 0);
++
++    if (host == NULL || host->mmc == NULL || host->mmc->card == NULL)
++        return -ENODEV;
++    if (!mmc_card_mmc(host->mmc->card))
++        return -ENODEV;
++
++    memcpy(raw_cid, host->mmc->card->raw_cid, 4 * sizeof(unsigned int));
++    *psn = host->mmc->card->cid.serial;
++    return 0;
++}
++EXPORT_SYMBOL(msdc_get_boot_emmc_cid);
++
+ struct gendisk * mmc_get_disk(struct mmc_card *card)
+ {
+     struct mmc_blk_data *md;
+--- a/drivers/misc/mediatek/connectivity/conn_soc/drv_wlan/mt_wifi/wlan/os/linux/gl_kal.c
++++ b/drivers/misc/mediatek/connectivity/conn_soc/drv_wlan/mt_wifi/wlan/os/linux/gl_kal.c
+@@ -3234,34 +3234,57 @@
+  *         FALSE
+  */
+ /*----------------------------------------------------------------------------*/
+-/* Q5 devices without a programmed MAC must not derive it from uptime.
+- * Read a per-device, locally administered fallback created once by init.
+- * Factory NVRAM/eFUSE addresses still take precedence. Never write NVRAM.
++/* Q5 (m6 stable-mac, D47): deterministic fallback MAC.
++ *
++ * Q5 units have no factory/eFUSE MAC and firmware reports
++ * fgIsEmbbededMacAddrValid == FALSE, so the driver historically fell through to
++ * the uptime-derived 00:08:22:xx:xx:xx address and drifted on every WLAN
++ * re-initialisation (UniFi observed three addresses in one evening).  The D43
++ * q5-stable-mac file fallback (under /data) was unreachable exactly when it
++ * mattered (WLAN init precedes the /data mount at cold boot) and is superseded
++ * by this deterministic seed: the boot eMMC CID, decoded once by the MMC core
++ * at probe (mmc_init_card -> mmc_decode_cid), which is complete before kernel
++ * initcalls finish and immutable per physical chip.
++ *
++ * Layout (cid[] = sysfs cid byte order; psn = cid.serial):
++ *   mac[0] = 0x02                                  locally administered, unicast
++ *   mac[1] = cid[2] ^ cid[6] ^ cid[14] ^ cid[15]   OEM/PNM/MDT/CRC fold
++ *   mac[2..5] = psn MSB..LSB                        per-chip eMMC serial
++ * Distinct PSN => distinct MAC by construction.  Fails closed: FALSE hands the
++ * caller the pre-m6 uptime behaviour, never an invalid address.
+  */
++extern int msdc_get_boot_emmc_cid(unsigned int raw_cid[4], unsigned int *psn);
++
+ static BOOLEAN
+-q5ReadPersistentNetworkAddress(PARAM_MAC_ADDRESS *prMacAddr)
++q5DeriveStableNetworkAddress(PARAM_MAC_ADDRESS *prMacAddr)
+ {
+-    struct file *file;
+-    mm_segment_t oldfs;
+-    loff_t offset = 0;
+-    UINT_8 address[MAC_ADDR_LEN + 1];
+-    ssize_t count;
+-
+-    oldfs = get_fs();
+-    set_fs(get_ds());
+-    file = filp_open("/data/misc/wifi/q5-stable-mac", O_RDONLY | O_NOFOLLOW, 0);
+-    if (IS_ERR(file)) {
+-        set_fs(oldfs);
++    unsigned int raw_cid[4];
++    unsigned int psn;
++    UINT_8 cid[16];
++    int i;
++
++    if (msdc_get_boot_emmc_cid(raw_cid, &psn) != 0 || psn == 0)
+         return FALSE;
++
++    for (i = 0; i < 4; i++) {           /* big-endian bytes, sysfs cid order */
++        cid[i * 4 + 0] = (UINT_8)(raw_cid[i] >> 24);
++        cid[i * 4 + 1] = (UINT_8)(raw_cid[i] >> 16);
++        cid[i * 4 + 2] = (UINT_8)(raw_cid[i] >> 8);
++        cid[i * 4 + 3] = (UINT_8)(raw_cid[i]);
+     }
+-    count = vfs_read(file, (char *)address, sizeof(address), &offset);
+-    filp_close(file, NULL);
+-    set_fs(oldfs);
+ 
+-    /* Reject truncation, trailing bytes, multicast and globally assigned data. */
+-    if (count != MAC_ADDR_LEN || (address[0] & 0x03) != 0x02)
+-        return FALSE;
+-    kalMemCopy(prMacAddr, address, MAC_ADDR_LEN);
++    /* PARAM_MAC_ADDRESS is an array typedef, so bytes are addressed through the
++     * pointer: (*prMacAddr)[n] is the n-th byte of the caller's MAC buffer. */
++    (*prMacAddr)[0] = 0x02;
++    (*prMacAddr)[1] = cid[2] ^ cid[6] ^ cid[14] ^ cid[15];
++    (*prMacAddr)[2] = (UINT_8)(psn >> 24);
++    (*prMacAddr)[3] = (UINT_8)(psn >> 16);
++    (*prMacAddr)[4] = (UINT_8)(psn >> 8);
++    (*prMacAddr)[5] = (UINT_8)(psn);
++
++    DBGLOG(INIT, INFO, ("Q5 stable MAC %02x:%02x:%02x:%02x:%02x:%02x from eMMC CID\n",
++            (*prMacAddr)[0], (*prMacAddr)[1], (*prMacAddr)[2],
++            (*prMacAddr)[3], (*prMacAddr)[4], (*prMacAddr)[5]));
+     return TRUE;
+ }
+ 
+@@ -3298,7 +3321,7 @@
+         if (fgIsReadError == TRUE || IS_BMCAST_MAC_ADDR(prMacAddr) ||
+                 EQUAL_MAC_ADDR(aucZeroMacAddr, prMacAddr)) {
+             if (prGlueInfo->prAdapter->fgIsEmbbededMacAddrValid == FALSE)
+-                return q5ReadPersistentNetworkAddress(prMacAddr);
++                return q5DeriveStableNetworkAddress(prMacAddr);
+             return FALSE; /* The caller will retain the valid eFUSE address. */
+         }
+         else {

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Host-test the actual D43 address-selection functions with mock kernel I/O."""
+"""Host-test the actual WLAN address-selection functions with mock kernel I/O.
+
+Auto-detects the generation: d47 trees carry q5DeriveStableNetworkAddress
+(eMMC CID/PSN seed); legacy d43 trees carry q5ReadPersistentNetworkAddress
+(/data file). Each generation gets its own C template in tests/.
+"""
 import argparse
 from pathlib import Path
 import subprocess
@@ -23,11 +28,16 @@ def main():
     a = p.parse_args()
     relative = 'drivers/misc/mediatek/connectivity/conn_soc/drv_wlan/mt_wifi/wlan/os/linux/gl_kal.c'
     source = (a.kernel / relative).read_text()
-    functions = '\n\n'.join(function(source, signature) for signature in [
-        'static BOOLEAN\nq5ReadPersistentNetworkAddress(',
-        'BOOLEAN\nkalRetrieveNetworkAddress(',
-    ])
-    template = (Path(__file__).resolve().parents[1] / 'tests/wifi_mac_host.c').read_text()
+    if 'q5DeriveStableNetworkAddress' in source:
+        signatures = ['static BOOLEAN\nq5DeriveStableNetworkAddress(',
+                      'BOOLEAN\nkalRetrieveNetworkAddress(']
+        template_name = 'wifi_mac_host_d47.c'
+    else:
+        signatures = ['static BOOLEAN\nq5ReadPersistentNetworkAddress(',
+                      'BOOLEAN\nkalRetrieveNetworkAddress(']
+        template_name = 'wifi_mac_host.c'
+    functions = '\n\n'.join(function(source, signature) for signature in signatures)
+    template = (Path(__file__).resolve().parents[1] / 'tests' / template_name).read_text()
     with tempfile.TemporaryDirectory(prefix='q5-wifi-test-') as tmp:
         tmp = Path(tmp)
         (tmp / 'test.c').write_text(template.replace('/* KERNEL FUNCTIONS */', functions))
