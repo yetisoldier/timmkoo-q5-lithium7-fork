@@ -1,5 +1,13 @@
 # Q5 Lithium 7 bring-up — 2026-11-26
 
+**v1.0.3 (2026-11-29) is a kernel-only patch: D47 replaces the uptime-derived Wi-Fi MAC
+fallback with a deterministic address derived from the boot eMMC CID/PSN.** This kills the
+MAC drift (`00:08:22:xx` changing every reconnect). The first v1.0.3 boot changes the MAC
+once more (migration), then it is permanent. Details in `docs/releases/v1.0.3.md` and
+`.specs/bob-m6-stable-mac-spec.md`. The Wi-Fi "always-on-during-sleep" default is applied
+at runtime (`wifi_sleep_policy=0`); baking it into the system image is a queued follow-up
+(needs the full `apply_system_defaults.py` donor rebuild).
+
 **v1.0.1 packages the D43/R4 Wi-Fi and Wi-Fi-only/runtime refinements.**
 See [README.md](README.md), [installation](docs/INSTALL.md), and
 [release notes](docs/releases/v1.0.1.md) for customer-facing information.
