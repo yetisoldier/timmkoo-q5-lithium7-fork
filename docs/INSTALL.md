@@ -1,4 +1,4 @@
-# Install published v1.0.1 or the locally validated v1.0.4 test build on Q5 Gen 7 (Q5 Mint)
+# Install stable v1.0.1 or experimental v1.0.5 on Q5 Gen 7 (Q5 Mint)
 
 Only for the **MT6582, 480×800 Mint-style Q5 with one front Home circle**.
 Read the README's compatibility and known-limits sections first.
@@ -9,16 +9,18 @@ Read the README's compatibility and known-limits sections first.
    and awake throughout the write.
 2. Back up internal files and accounts. A clean install erases them, including
    keys for adopted/encrypted microSD storage. Remove portable microSD cards.
-3. For the currently published version, download `Q5-Gen7-Lithium7-v1.0.1.zip`
-   and its `.zip.sha256` from the v1.0.1 release. The v1.0.4 package is a
-   locally installed test build, **not yet a public download**. GitHub's Source
-   code ZIP is not firmware.
-4. Compare the entire SHA-256 result with the checksum file for the version you
-   actually downloaded, then extract. For the published v1.0.1 bundle:
+3. Download the firmware ZIP and matching `.zip.sha256` sidecar for the version
+   you choose from [Releases](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases).
+   v1.0.1 is the last complete stable bundle; v1.0.5 is experimental. GitHub's
+   automatic **Source code** ZIP is not firmware.
+4. Compare the **entire** SHA-256 with that version's sidecar, then extract.
+   For the experimental v1.0.5 bundle on Windows:
 
    ```powershell
-   Get-FileHash .\Q5-Gen7-Lithium7-v1.0.1.zip -Algorithm SHA256
+   Get-FileHash .\Q5-Gen7-Lithium7-v1.0.5.zip -Algorithm SHA256
    ```
+
+   A mismatch is a stop condition; do not flash the archive.
 
 The bundle contains raw images, not an OTA. **Do not use TWRP Install ZIP.**
 It does not repartition the Q5 or install a recovery.
@@ -46,16 +48,18 @@ and a root ADB shell in that recovery. No Android root app is required.
    python install-adb-recovery.py --serial YOUR_SERIAL --factory-reset --reboot
    ```
 
-   **To upgrade an existing official v1.0.0 or v1.0.1 installation while
-   preserving apps, accounts, files and adopted-storage keys**, use this instead:
+   **To upgrade v1.0.4 to v1.0.5 without erasing apps, accounts, files or
+   adopted-storage keys**, use this instead:
 
    ```text
    python install-adb-recovery.py --serial YOUR_SERIAL --upgrade --reboot
    ```
 
-   The installer checks the installed release and private data/key fingerprints.
-   It does not format data or clear cache in upgrade mode. Backups are still
-   recommended; do not bypass a failed assertion.
+   The installer checks the installed version and private data/key fingerprints.
+   It does not format data or clear cache in upgrade mode. This v1.0.5 bundle
+   supports a data-preserving upgrade **only from v1.0.4**. Older versions
+   cannot upgrade directly to v1.0.5; back up and use a separately reviewed
+   clean-install route. Do not bypass a failed assertion.
 
 3. Keep USB connected until all three images report **Readback verified**.
    The script validates hashes/layout and writes boot/system/logo. Only

@@ -203,7 +203,7 @@ def main():
 
     # The "never" list lives in the script header comment; the verbatim artifact
     # must carry it (spec §4.1: comment block is part of the artifact).
-    for line in ('# Q5 Wi-Fi rejoin helper (m7 / v1.0.4)',
+    for line in ('# Q5 Wi-Fi rejoin helper (m8 / v1.0.5)',
                  'never issues save_config/select_network/set_network/disable_network/',
                  'remove_network; never touches STA_AUTOCONNECT; never holds a wakelock;',
                  'at most 1 reconnect per 60 s, 3 per rolling 240 s, plus 600 s backoff after'):

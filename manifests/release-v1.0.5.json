@@ -1,0 +1,27 @@
+{
+  "version": "1.0.5",
+  "tag": "v1.0.5",
+  "name": "Lithium 7 for Q5 Gen 7 (Q5 Mint)",
+  "date": "2026-12-15",
+  "release_status": "experimental-prerelease",
+  "kernel": "D47",
+  "firmware_files": {
+    "boot.img": {
+      "bytes": 16777216,
+      "sha256": "510c6a57bcbc563a17f6041129dadaa3cd3a1e35688b9529c725cff042e76cf2"
+    },
+    "logo.bin": {
+      "bytes": 3145728,
+      "sha256": "8dfee5d07788fdcd019d4c9963b05f6f54de0e251d2909a01b612a771eb4ac02"
+    },
+    "system.img": {
+      "bytes": 761761792,
+      "sha256": "d9102e96452340c51b5cd3a559b9a4d50538a745d2fb3e7ad8f6e88bab93c2d9"
+    }
+  },
+  "bundle": {
+    "filename": "Q5-Gen7-Lithium7-v1.0.5.zip",
+    "bytes": 332790853,
+    "sha256": "705921fde355a49d0804a739b70fae8fea7c15e02f109b28f20bbb352056f3d4"
+  }
+}

@@ -149,9 +149,12 @@ def run_m7_gates(editor):
     body = '\n'.join(line for line in script_text.splitlines()
                      if not line.lstrip().startswith('#'))
     for pattern in (r'\bawk\b', r'\bsed\b', r'\[\[', r'\blocal\b', r'\blet\b', '<<<',
-                    r'[A-Za-z_][A-Za-z0-9_]*\+?=\(', r'\$\{[A-Za-z_][A-Za-z0-9_]*\['):
+                    r'[A-Za-z_][A-Za-z0-9_]*\+?=\(', r'\$\{[A-Za-z_][A-Za-z0-9_]*\[',
+                    # ADR-6 forbids (§5.8): the dump is never buffered or exec-bound.
+                    r'\bwcfg\b', r'\$\(\s*dumpsys', r'`[^`]*dumpsys'):
         assert not re.search(pattern, body, re.I), f'm7 gate 2: forbidden construct {pattern!r}'
-    for needle in ('set -eu', 'q5-wifi-rejoin.off', '# Q5 Wi-Fi rejoin helper (m7 / v1.0.4)'):
+    for needle in ('set -eu', 'q5-wifi-rejoin.off', '# Q5 Wi-Fi rejoin helper (m8 / v1.0.5)',
+                   'dumpsys wifi 2>/dev/null | while read -r line'):
         assert needle in script_text, f'm7 gate 2: required marker {needle!r} missing'
     # Gate 3: forbidden-command lint (V1).
     for pattern in ('save_config', 'select_network', 'remove_network', 'disable_network',

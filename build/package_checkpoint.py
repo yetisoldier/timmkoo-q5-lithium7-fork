@@ -34,6 +34,10 @@ def main():
         p.add_argument('--' + name, type=Path, required=True)
     p.add_argument('--release-version', help='Package a named official release')
     a = p.parse_args()
+    release_tuple = None
+    if a.release_version is not None:
+        assert re.fullmatch(r'\d+\.\d+\.\d+', a.release_version), a.release_version
+        release_tuple = tuple(int(v) for v in a.release_version.split('.'))
     assert a.boot.stat().st_size == 0x1000000
     assert a.logo.stat().st_size == 0x300000
     assert a.system.stat().st_size <= 0x33400000
@@ -54,6 +58,13 @@ def main():
         # already flashed as the published v1.0.3 boot). Only that exact
         # published state is tolerable; any other non-wifi-only modem init
         # still aborts here.
+        # v1.0.5 re-applies the R4 wifi-only patch on the d47 base (this spec,
+        # ADR-1/ADR-5): from 1.0.5 on, the modem-enabled stock state is a hard
+        # packaging failure, not a tolerated warning.
+        if release_tuple is not None and release_tuple >= (1, 0, 5):
+            raise AssertionError(
+                'v1.0.5+ requires the wifi-only (R4) boot: apply '
+                'build/patch_wifi_only_boot.py to the pinned d47 base')
         assert hashlib.sha256(modem).hexdigest() == \
             '272bc3996cee92197debfa8c0979c9433ff0c1ce037df5cb0a9b98db8a2d8a58', \
             'Boot modem init is neither wifi-only (R4) nor the exact published-stock d47 state'
@@ -84,6 +95,14 @@ def main():
                      '/app/Q5AudioRecorder/Q5AudioRecorder.apk',
                      '/app/webview/webview.apk']:
         assert required in system_manifest['changes'], required
+    if release_tuple is not None and release_tuple >= (1, 0, 5):
+        m8_changes = {'/etc/q5-wifi-rejoin.sh': '2b781fbde4c01f446cd897e82f8ec43613d3181840a53a3e583cdb76c61ce4c8',
+                      '/etc/init/q5-wifi-rejoin.rc': '8deab61574a6fdce10252fae90f90aa006cf75919bea4e990c9fb30b5923332c',
+                      '/etc/q5-zram.sh': 'ceb03cf9eadae5ca2c5878c683836bb01b572ed7fc250fcfbd868f31724d50f9',
+                      '/etc/init/q5-zram.rc': 'ef036fbf30f4e1ff78fdf18734091ee3335bcbf17b0bd1465f5f90c31ba5c880'}
+        for required, digest in m8_changes.items():
+            assert system_manifest['changes'].get(required) == digest, \
+                'v1.0.5 change-map pin mismatch for %s' % required
     text = a.scatter.read_text()
     assert 'platform: MT6582' in text
     sections = re.split(r'(?m)(?=^- partition_index:)', text)
@@ -151,6 +170,11 @@ See CURRENT-STATUS.md on the codex/q5-hardware-bringup branch.
         shutil.copyfile(ROOT / 'README.md', a.out / 'README.md')
         shutil.copyfile(ROOT / 'THIRD-PARTY-NOTICES.md', a.out / 'THIRD-PARTY-NOTICES.md')
         shutil.copyfile(ROOT / 'build/install_adb_recovery.py', a.out / 'install-adb-recovery.py')
+        # v1.0.5 spec section 5.7: the bundled recovery installer MUST be the
+        # gated build/ source byte-for-byte; a stale or edited bundle copy is a
+        # hard packaging failure, caught before manifest/SHA256SUMS generation.
+        assert sha(a.out / 'install-adb-recovery.py') == sha(ROOT / 'build' / 'install_adb_recovery.py'), \
+            'Bundled install-adb-recovery.py differs from build/install_adb_recovery.py'
         shutil.copytree(ROOT / 'docs', a.out / 'docs')
     files = sorted(p for p in a.out.rglob('*') if p.is_file())
     manifest = {p.relative_to(a.out).as_posix(): {'bytes': p.stat().st_size, 'sha256': sha(p)} for p in files}

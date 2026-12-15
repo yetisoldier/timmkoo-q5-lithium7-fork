@@ -19,6 +19,16 @@ TARGETS = {
     'system.img': ('/dev/block/mmcblk0p5', 'android', 0x5100000, 0x33400000),
 }
 
+# Data-preserving upgrade pairs ever test-proven on the release device, as
+# (installed source, bundle target). The previous two independent set gates
+# permitted exactly the first four rows; the fifth is the v1.0.5 work-package
+# addition (this spec section 5.7) and is intentionally the ONLY 1.0.5 row.
+UPGRADE_PAIRS = frozenset({
+    ('1.0.0', '1.0.1'), ('1.0.1', '1.0.1'),
+    ('1.0.0', '1.0.4'), ('1.0.1', '1.0.4'),
+    ('1.0.4', '1.0.5'),
+})
+
 
 def digest(path):
     with path.open('rb') as stream:
@@ -36,12 +46,13 @@ def data_fingerprints(shell):
     return packages, keys
 
 
-def prepare_upgrade(shell):
+def prepare_upgrade(shell, target):
     shell('twrp mount system')
     installed = json.loads(shell('cat /system/etc/q5-release.json'))
     assert installed['name'] == 'Lithium 7 for Q5 Gen 7 (Q5 Mint)'
     assert installed['android'] == '7.1.2'
-    assert installed['version'] in {'1.0.0', '1.0.1'}, 'Unsupported upgrade source'
+    pair = (installed['version'], target)
+    assert pair in UPGRADE_PAIRS, 'Unsupported upgrade path %s -> %s' % pair
     shell('twrp mount data')
     return data_fingerprints(shell)
 
@@ -68,7 +79,7 @@ def main():
     mode.add_argument('--factory-reset', action='store_true',
                       help='Erase internal apps/files/adopted-storage keys')
     mode.add_argument('--upgrade', action='store_true',
-                      help='Preserve data; tested v1.0.4 or v1.0.1 over official v1.0.0/v1.0.1 only')
+                      help='Preserve data; tested v1.0.5 over v1.0.4, or v1.0.4/v1.0.1 over official v1.0.0/v1.0.1 only')
     p.add_argument('--reboot', action='store_true')
     a = p.parse_args()
     adb = ['adb', '-s', a.serial]
@@ -95,9 +106,9 @@ def main():
     before = None
     if a.upgrade:
         build = json.loads((a.directory / 'system-build.json').read_text())
-        assert build['release_version'] in {'1.0.1', '1.0.4'}, \
-            'Upgrade target must be the tested v1.0.1 or v1.0.4'
-        before = prepare_upgrade(shell)
+        assert build['release_version'] in {'1.0.1', '1.0.4', '1.0.5'}, \
+            'Upgrade target must be a tested v1.0.1, v1.0.4 or v1.0.5'
+        before = prepare_upgrade(shell, build['release_version'])
     shell('twrp unmount system')
     mounts = [line.split() for line in shell('cat /proc/mounts').splitlines() if line.strip()]
     assert all(len(row) >= 2 for row in mounts), 'Unexpected recovery mount table'

@@ -1,0 +1,14 @@
+# v1.0.5 zram swap activation. One-shot, started once per boot at post-fs-data
+# (after /data is mounted) by the trigger below. The helper exits 0 on every
+# failure path; a failed or absent run is exactly the proven v1.0.4 runtime
+# state. Never resident, no restarts, no boot-blocking side effects.
+service q5-zram /system/bin/sh /system/etc/q5-zram.sh
+    class main
+    user root
+    group root system
+    seclabel u:r:su:s0
+    disabled
+    oneshot
+
+on post-fs-data
+    start q5-zram

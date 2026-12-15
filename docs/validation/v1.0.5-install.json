@@ -1,0 +1,65 @@
+{
+  "milestone": "m8",
+  "release": "1.0.5",
+  "status": "installed test build; not a public release",
+  "validated_on": "2026-12-15",
+  "device": "Q5 Gen 7 (Q5 Mint), MT6582, Android 7.1.2",
+  "preinstall": {
+    "source_release": "1.0.4",
+    "battery_percent": 100,
+    "usb_powered": true,
+    "offline_review": "Karen PASS, SAFE_TO_ATTEMPT_TWRP_UPGRADE YES; post-install and 48-hour release gates explicitly outstanding",
+    "device_partition_comparison": "DEVICE MATCH CONFIRMED; 2138 identical paths, exactly five intended differences, 18 accounted blocks",
+    "package": "ZIP CRC, ZIP SHA-256 sidecar, and every SHA256SUMS entry verified; bundled installer byte-identical to build source",
+    "rollback_sources_staged": "out/v1.0.5/rollback-v1.0.4 contains byte-identical prior boot, logo, system, and manifests; any rollback requires a separately reviewed route because the installer does not permit a 1.0.5 to 1.0.4 pair"
+  },
+  "install": {
+    "method": "TWRP 3.6.0_9-0, explicit --upgrade --reboot, not a factory reset or SP Flash Tool",
+    "log": "out/install-v1.0.5.log",
+    "installer_exit": 0,
+    "images": {
+      "boot.img": {"sha256": "510c6a57bcbc563a17f6041129dadaa3cd3a1e35688b9529c725cff042e76cf2", "bytes": 16777216, "readback_verified": true},
+      "logo.bin": {"sha256": "8dfee5d07788fdcd019d4c9963b05f6f54de0e251d2909a01b612a771eb4ac02", "bytes": 3145728, "readback_verified": true},
+      "system.img": {"sha256": "d9102e96452340c51b5cd3a559b9a4d50538a745d2fb3e7ad8f6e88bab93c2d9", "bytes": 761761792, "readback_verified": true}
+    },
+    "data_preservation": "Installer compared package-state and adopted-storage-key fingerprints before and after partition writes; identical at recovery exit. One adopted-volume mount entry was independently observed after boot; contents were not inspected."
+  },
+  "post_install": {
+    "boot_completed": true,
+    "release_marker": "1.0.5",
+    "wifi": "initial post-boot sample disconnected; a later sample showed saved home network id 0, COMPLETED, IP present, without a manual connection order in between. This is NOT evidence of helper-attributed automatic recovery from the second-AP failure.",
+    "zram_property": "1",
+    "zram_service": "stopped (oneshot completed)",
+    "swap_total_kb": 393212,
+    "modem_process_count": 0,
+    "wifi_rejoin_service": "running",
+    "four_installed_helper_zram_files": "host SHA-256 of each on-device file matches its pinned build artifact",
+    "apple_music_version": "4.9.7.2; launcher returned Status ok and MainContentActivity with a live process, playback not yet exercised",
+    "adopted_volume_mount_entries": 1,
+    "crash_buffer_lines_at_check": 0,
+    "unknown_source_installs": 0,
+    "adb_enabled": 1,
+    "usb_default": "adb-only observed after boot; the pre-upgrade USB function was not recorded, and MTP mode has not been retested"
+  },
+  "owner_smoke_2026_12_15": {
+    "verbatim_report": "The music, volume, and power button area all working properly",
+    "interpretation": "owner-confirmed music playback and volume/power-area controls on the installed test build; the exact audio route, Home gesture, FM, MTP and video cases were not specified by this report"
+  },
+  "second_ap_control_attempt": {
+    "result": "INCONCLUSIVE: Android independently restored the home connection while the v1.0.5 helper was inhibited; no attributed treatment was run and the 15-minute silent-control criterion was not met",
+    "setup": "owner-controlled open second AP joined through Settings as saved id 2; home id 0 was daemon-DISABLED but framework NETWORK_SELECTION_ENABLED; dumpsys wifi measured 282329 bytes; the helper kill-switch stopped the service before the owner turned the AP off",
+    "observations": [
+      "at device uptime 523.81 s, helper still stopped and kill-switch present; home network was no longer daemon-DISABLED and supplicant was SCANNING",
+      "at uptime 552.77 s, helper still stopped and kill-switch present; home id 0 was CURRENT/COMPLETED with an IP"
+    ],
+    "cleanup": "removed kill-switch and explicitly restarted helper; briefly restored the second AP to forget saved id 2 through Android Settings; id 2 absent, home id 0 CURRENT/COMPLETED with IP, helper running, temporary stay-awake setting restored to null",
+    "interpretation": "fresh-uptime framework recovery makes this control unsuitable for proving the repaired helper; retest at extended uptime with a genuinely silent inhibited control before claiming the release gate"
+  },
+  "not_yet_verified": [
+    "helper-attributed recovery from the real second-access-point failure after a 15-minute silent inhibited control; first fresh-uptime attempt was inconclusive because Android self-recovered",
+    "48-hour battery, Wi-Fi, and stability soak",
+    "touch/Home gestures, specific speaker-versus-wired-headphone routes, FM audio, USB MTP, video playback, Apple Music-specific streaming, and adopted-volume contents",
+    "final ADB-off lockdown after diagnostics"
+  ],
+  "privacy": "No Wi-Fi name, password, MAC, private network identifier, or device serial recorded."
+}

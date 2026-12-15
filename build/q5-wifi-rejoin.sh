@@ -1,10 +1,24 @@
 #!/system/bin/sh
-# Q5 Wi-Fi rejoin helper (m7 / v1.0.4). Repairs the daemon-side "disabled" drift
+# Q5 Wi-Fi rejoin helper (m8 / v1.0.5). Repairs the daemon-side "disabled" drift
 # left by the framework's select-network side effect (WifiConfigStore
 # .selectNetwork -> markAllNetworksDisabledExcept plus supplicant SELECT_NETWORK
 # semantics) and issues one bounded, gated RECONNECT while disconnected.
 #
-# Contract (.specs/bob-m7-wifi-reconnect-spec.md §3, invariants V1..V5):
+# v1.0.5 repair (real production failure, 2026-12-15): the v1.0.4 helper
+# captured the whole `dumpsys wifi` output in a shell variable and replayed it
+# through `printf '%s\n' "$wcfg"`. History-rich dumps (176573 bytes observed in
+# the dump, 224226 in the variable) exceed the kernel's single-argument limit
+# (131072 bytes) for the external /system/bin/printf on this device, so the
+# framework-status check failed closed on every poll and the DISABLED drift was
+# never repaired. framework_enabled now consumes the dump as a STREAM, straight
+# off the pipe, one line at a time: it is never stored in a shell variable and
+# never crosses an exec boundary as an argument, so memory stays bounded at any
+# dump size. No environment limit is raised and no shell-builtin printf trick
+# is relied upon.
+#
+# Contract (.specs/bob-m7-wifi-reconnect-spec.md §3, invariants V1..V5,
+# unchanged by this repair; repair rationale in
+# .specs/bob-v1.0.5-zram-modem-lockdown-spec.md ADR-6):
 #  - acts only while wpa_state=DISCONNECTED;
 #  - re-enables ONLY daemon networks flagged [DISABLED] whose framework
 #    NetworkSelectionStatus is NETWORK_SELECTION_ENABLED; never [TEMP-DISABLED];
@@ -54,12 +68,18 @@ win_count() {
 
 order_recorded() { printf '%s\n' "$(date +%s)" >> "$state_file" 2>/dev/null || true; }
 
-# framework_enabled <id>: 0 iff the latest dumpsys snapshot shows this id with
-# NetworkSelectionStatus NETWORK_SELECTION_ENABLED. Pure shell: awk is not a
-# dependency we may assume on this vendor /system. Fails closed (1).
+# framework_enabled <id>: 0 iff the latest dumpsys stream shows this id with
+# NetworkSelectionStatus NETWORK_SELECTION_ENABLED. The dump is consumed as a
+# stream directly off the pipe (the exact form probed on the device for the
+# v1.0.5 repair): never buffered in a shell variable, so the dump size is
+# irrelevant and no single exec argument can approach the kernel's 131072-byte
+# per-argument limit. One fresh `dumpsys wifi` runs per queried id; the queried
+# id set is bounded by the saved-network count and sits well inside the 20 s
+# poll and the 60 s order minimum. Pure shell: awk is not a dependency we may
+# assume on this vendor /system. Fails closed (1): a failing or empty dumpsys,
+# or a missing block, yields no match.
 framework_enabled() {
-    [ -n "$wcfg" ] || return 1
-    printf '%s\n' "$wcfg" | while read -r line; do
+    dumpsys wifi 2>/dev/null | while read -r line; do
         case "$line" in
         *"ID: "*" SSID: "*)
             idrest=${line#*ID: }
@@ -67,7 +87,7 @@ framework_enabled() {
             ;;
         *"NetworkSelectionStatus NETWORK_SELECTION_"*)
             sel=${line##*NETWORK_SELECTION_}
-            if [ "$cur" = "$1" ] && [ "$sel" = "ENABLED" ]; then
+            if [ "${cur:-}" = "$1" ] && [ "$sel" = "ENABLED" ]; then
                 echo yes
                 break
             fi
@@ -145,7 +165,9 @@ while active; do
     drift=${drift% }
     enabled_n=0
     if [ -n "$drift" ]; then
-        wcfg=$(dumpsys wifi 2>/dev/null) || wcfg=
+        # v1.0.5: no whole-dump snapshot is taken anymore. framework_enabled
+        # streams one fresh `dumpsys wifi` per drifted id; each call is
+        # bounded, and the drift set is at most the saved-network count.
         for id in $drift; do
             if framework_enabled "$id"; then
                 wpa_cli -i "$iface" enable_network "$id" >/dev/null 2>&1 &&
