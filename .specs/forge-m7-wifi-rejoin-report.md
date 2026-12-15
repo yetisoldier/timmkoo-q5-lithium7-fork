@@ -275,3 +275,158 @@ device gates; Karen to replay via §7 pointers.
 
 *(End of report — implementation faithful to spec §4/§5 modulo the documented
 §6 items.)*
+
+*(End of report — implementation faithful to spec §4/§5 modulo the documented
+§6 items.)*
+
+## 9. Continuation — m7 system DELTA resumed (TASK3 continuation): parser fix, T2 SettingsProvider carry-over, device-partition acceptance
+
+This section records the resumed work after the TASK3 run was interrupted by an
+external signal (nothing was lost; both interrupted files were still consistent).
+Earlier sections 1–8 are unchanged. Branch `m7-wifi-rejoin`, not pushed.
+
+### 9.1 What changed
+
+1. **STEP 1 — parser-regression test finished** (commit `813d42b`):
+   `path_extents` hardened (range and single-block extents `(0-2):33304-33306`
+   / `(0):14943`, `ET`-flagged and multi-extent lines, plus the legacy
+   indirect-mapped resize inode whose `stat <7>` has no EXTENTS section) and
+   test 6/6 added to `tests/test_delta_wifi_rejoin.py`. The logical/physical
+   span of every extent line is cross-asserted while parsing.
+2. **STEP 2 — the T2 SettingsProvider carry-over** (commit `aea07c7`): the
+   device's system partition differs from the official v1.0.1 image in exactly
+   one deliberate file: `/priv-app/SettingsProvider/SettingsProvider.apk` was
+   replaced by the m5 T2-patched APK (`def_wifi_sleep_policy=0`; sha
+   `c6fc0cc472bba80ce06752fb22bab060d487a3ff1d4f0adf15a76d0c3ece6bab`, the
+   recorded m5 T2 output in `.specs/karen-m5-report.md`) and has run on the
+   device for weeks. A v1.0.4 built from the official v1.0.1 base alone would
+   silently revert it. The delta now re-installs exactly that pinned APK
+   (`out/m5-settingsprovider/SettingsProvider-t2.apk` + `.sha256` sidecar):
+   - the input APK's sha256 is asserted against the m5 record BEFORE any write
+     (with the builder's donor ARSC pre-check: `def_wifi_sleep_policy` reads
+     `integer == 0`; a wrong/missing/unsigned APK aborts);
+   - installed via the builder's own `--settingsprovider` code path
+     (`ImageEditor.put()`: rm + write, selinux label, content sha readback,
+     `changes` record — no invented mechanism);
+   - mode/uid/gid re-set from the REPLACED file's entry (the stock APK in the
+     v1.0.1 base is `0644 0:2000`; `put()` alone would leave 0:0) with a
+     readback assert;
+   - allowed-difference policy: the path is allowed-changed (content only,
+     metadata layout fixed); its parent may rewrite its entry;
+   - `system-build.json` records the APK under the same key the builder's
+     `--settingsprovider` run records: `"/priv-app/SettingsProvider/
+     SettingsProvider.apk": "c6fc0cc4…"` (path → sha, builder format);
+   - tests extended: policy accepts only the expected set (and rejects a
+     content-identical APK / drifted owner), pin-abort paths (wrong sha via
+     the real CLI with no output created, unsigned donor, missing file).
+3. **STEP 3/4 — acceptance tool + rebuild** (commit `70d10da`):
+   `build/85_device_partition_compare.py` runs the decisive device-vs-delta
+   comparison (below). The delta was then REBUILT with all changes
+   (`out/m7/system.img` + `system.img.sha256` + `system-build.json`, output
+   sha updated).
+
+### 9.2 Build commands and final hashes
+
+- Build: `python3 build/84_system_delta_wifi_rejoin.py --input
+  out/release-v1.0.1/bundle/system.img --out out/m7/system.img`
+  → `MINIMAL DELTA CONFIRMED` (`out/m7/system-delta-comparison.txt`).
+- Acceptance: `python3 build/85_device_partition_compare.py` (defaults)
+  → `DEVICE MATCH CONFIRMED` (`out/m7/device-vs-delta-comparison.txt`).
+- Input pin: v1.0.1 bundle `system.img` sha
+  `ffaad0d25827287a52aab79853ef373c20d427d539494cebc47f4c1d5b14bbe8`.
+- Output pin: `out/m7/system.img` sha
+  `b96b2a6e0c0e650d8ac92979b2c57022fcaff6b1babf2b86badd0acd56fe2725`
+  (761,761,792 bytes; also in `out/m7/system.img.sha256` and
+  `system-build.json`'s `output_sha256`).
+
+### 9.3 Comparison verdict 1 — base vs delta (`out/m7/system-delta-comparison.txt`)
+
+`MINIMAL DELTA CONFIRMED`. Identical paths 2136; differing/added/removed 5:
+`/build.prop` and `/etc/q5-release.json` (stamped 1.0.4 → shas
+`1a8e631f…` / `76faca3f…`), the two m7 files (added, §5 shas), and
+`/priv-app/SettingsProvider/SettingsProvider.apk`
+(stock `803f2b66…`, 287,212 B, `644 0:2000` → T2 `c6fc0cc4…`, 285,345 B,
+same `644 0:2000` layout; label identical `u:object_r:system_file:s0`).
+All 87 differing 4 KiB blocks accounted for (bookkeeping + allowed files'.
+
+### 9.4 Comparison verdict 2 — the decisive acceptance (`out/m7/device-vs-delta-comparison.txt`)
+
+Input: `~/.hermes/cache/scratch/q5-precheck/device-system-full.bin`
+(raw device system partition, 859,832,320 B, sha `3d48d95b…19c720c`,
+read-only). The bytes were copied to scratch; the COPY settled with the
+builder's `e2fsck -f -y` pass (journal replay, log also at
+`out/m7/device-copy.fsck.txt`; settled-file sha
+`dcdd5729f0cb1e9302ae8938bea2f92ff357d72cf44819296c9734b8679ee86c`); the
+settled copy's file-system region (first 761,761,792 B) compared against the
+rebuilt delta with the delta build's own machinery (per-directory walk +
+content sha256 + selinux xattrs + 4 KiB block classification, all read-only
+debugfs).
+
+`DEVICE MATCH CONFIRMED`. Identical paths 2135 (metadata AND mtime);
+differing/added/removed 6 — exactly the pass-condition set:
+- `/build.prop`, `/etc/q5-release.json` — the 1.0.4 stamps (device side still
+  1.0.1: shas `302fee9e…` / `02b3c2b0…`);
+- `/etc/q5-wifi-rejoin.sh`, `/etc/init/q5-wifi-rejoin.rc` — added m7 files;
+- `/priv-app/SettingsProvider` — the apk's parent (mtime only);
+- `/priv-app/SettingsProvider/SettingsProvider.apk` — **content sha256 and
+  metadata identical on both sides** (`c6fc0cc4…`, 285,345 B, `644 0:2000`,
+  same label); only its mtime differs (each side installed it at its own
+  time).
+All 175 differing 4 KiB blocks accounted for (fs bookkeeping incl. the
+replayed journal 164376-164392, plus the allowed files' data). No other path
+differs; nothing was adjusted to make this pass.
+
+### 9.5 Tests — commands and results
+
+- `python3 tests/test_delta_wifi_rejoin.py` → 7/7 PASS (input/wrong-base
+  aborts, gate-1 tamper, allowed-difference policy incl. the replaced APK +
+  parent, release-stamp path, put() golden sequence, extent parsing, T2
+  SettingsProvider pin incl. real-pinned-file verification + doctored-CLI
+  abort with no output).
+- `python3 tests/test_wifi_rejoin.py` → PASS (unchanged §3.2 suite).
+
+### 9.6 Deviations / implementation notes
+
+- The delta route (commit `64f2f07`) remains in place instead of the §5.2
+  nine-input full build (machine limitation, section 4 above).
+- `build/85_device_partition_compare.py` is a NEW committed tool (no other
+  change): the decisive acceptance must be replayable. It defaults to the
+  q5-precheck partition path and the rebuilt delta; both are overridable via
+  CLI. It found and I fixed, during the run, one bug of its own: the first
+  truncation used `shutil.copyfileobj(s, t, FS_BYTES)` (buffer size, not a
+  byte cap); now an explicit byte-capped loop.
+- The full builder's `--settingsprovider` path (when a §5.2 v1.0.4 build ever
+  runs on the nine-input machine) currently relies on `put()` alone, which
+  leaves gid 0 at that path — the device carries gid 2000. NOT changed here
+  (Bob's instruction covered the delta only); see open items.
+- `path_extents` of 84 gained the logical/physical span assert and the
+  legacy-indirect fallback during the resumed session; the interrupted
+  parser-regression test was finished and cleaned (the draft's tautological
+  asserts were replaced by real in-range and disjointness checks).
+
+### 9.7 Open items for Karen and Hera
+
+For **Karen** (replay pointers):
+1. Tests: the two commands of §9.5 (host-only; no device, no image needed).
+2. Build verdict: `out/m7/system-delta-comparison.txt`; acceptance verdict:
+   `out/m7/device-vs-delta-comparison.txt` (+ `out/m7/device-copy.fsck.txt`).
+   The device-partition input is OUT-OF-REPO: it must be the same raw copy
+   (sha `3d48d95b…19c720c`) for an identical verdict; `build/85` asserts the
+   size (859,832,320 B) and reads it read-only via a scratch copy only.
+3. Confirm the manifest format of the SettingsProvider entry (§9.1) matches
+   the builder's `--settingsprovider` record semantics (§5.4 item 5 of
+   `.specs/bob-m5-power-audio-spec.md`).
+
+For **Hera** (next steps; earlier §8 items stay valid):
+1. Shipment route for the delta (out/m7/system.img + the d47 boot image,
+   `96e0418e…`, unchanged from m6): decide/install via the established TWRP
+   image-install path — the delta is a complete system partition image, NOT
+   a flashable zip; package step `build/90_package.sh` does not know this
+   artifact yet.
+2. If/when the §5.2 nine-input v1.0.4 build runs, align the full builder's
+   `--settingsprovider` metadata with this delta (gid 2000 at
+   `/priv-app/SettingsProvider/SettingsProvider.apk`, cf. §9.6) or ship THIS
+   delta image as v1.0.4's system — do not ship both cuts unaligned.
+3. §8 items 2–3 (O2 probe, R2 dumpsys capture) still pending; §6.1–6.6 device
+   gates unchanged after this acceptance (the on-device Wi-Fi behavior is
+   unchanged by the carry-over: the APK is byte-identical to what runs now).
