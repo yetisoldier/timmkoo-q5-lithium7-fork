@@ -4,9 +4,9 @@ Android 7.1.2 for the **TIMMKOO Q5 Gen 7**, also called **Q5 Mint**. This port
 brings the Mint-style Q5's touchscreen, Home button, speaker and FM radio to
 Lithium 7, with a blue DJ gnome boot screen and wallpaper.
 
-**[v1.0.1 release](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/tag/v1.0.1)** ·
-[Download firmware](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/download/v1.0.1/Q5-Gen7-Lithium7-v1.0.1.zip) ·
-[Installation](docs/INSTALL.md) · [Release notes](docs/releases/v1.0.1.md)
+**v1.0.4 is installed on the test device; public release validation is pending.**
+For a published download, see the [v1.0.1 release](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/tag/v1.0.1) and its [firmware bundle](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/download/v1.0.1/Q5-Gen7-Lithium7-v1.0.1.zip).
+[Installation](docs/INSTALL.md) · [v1.0.4 test-build notes](docs/releases/v1.0.4.md)
 
 ## Is this for my Q5?
 
@@ -41,8 +41,8 @@ and Mint partition layout before flashing.
 - Hardware H.264 playback tested at 720p; the tested 1080p file uses software
   decoding. Other formats/profiles depend on their codecs.
 - USB file transfer: select **Transfer files** from the USB connection options.
-- Wi-Fi with a persistent fallback address and bounded startup reconnection recovery.
-- Wi-Fi-only configuration: cellular modem services and SIM/call lock-screen notices disabled.
+- Wi-Fi with a persistent fallback address and bounded startup recovery. A v1.0.4 test build adds a bounded automatic-rejoin helper; the second-network scenario and 48-hour soak remain pending (see [test-build notes](docs/releases/v1.0.4.md)).
+- Wi-Fi-only Android configuration: SIM/call features and lock-screen notices disabled. The currently installed D47 boot still starts two unused modem daemons (see the v1.0.4 notes).
 - Internal/microSD storage and Android music/gallery tools.
 - Blue gnome boot artwork/default wallpaper; the false Lawnfeed prompt removed.
 - Jelly, HTMLViewer, Open Camera and Xposed Installer removed from defaults.

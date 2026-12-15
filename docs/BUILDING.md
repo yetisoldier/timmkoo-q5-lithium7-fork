@@ -43,6 +43,8 @@ toolchain. Kernel compilation does not reproduce the proprietary userspace.
   network support and its lock-screen carrier text; Wi-Fi remains available.
 - `build/q5-wifi-address.sh` and its init hook: per-device persistent MAC fallback
   for D43, plus bounded saved-network startup recovery. No device MAC is bundled.
+- `build/q5-wifi-rejoin.sh` and its init hook: bounded rejoining of eligible saved
+  networks when disconnected (v1.0.4 test build).
 - `build/build_lineage_fm.py`: pinned Lineage receiver, private app UID and
   corrected original Lithium JNI. Retains software rendering.
 - `build/build_media_compat.py`: pinned media donors and the codec-only native
@@ -50,6 +52,14 @@ toolchain. Kernel compilation does not reproduce the proprietary userspace.
 - `build/fetch_webview.py`: verifies the pinned source pointer and LFS object.
 - Audio Recorder APK: pinned in `manifests/optional-apps.json`; matching source
   is a release asset. Signing keys are local and never included in this repo.
+
+### v1.0.4 Delta Build Route
+The v1.0.4 system image is built using a delta route to ensure minimal changes:
+1. **Base:** The official v1.0.1 image is pinned by hash as the base.
+2. **Delta:** `build/84_system_delta_wifi_rejoin.py` applies the delta, including the pinned m5 SettingsProvider, the two new rejoin helper files, and updated version stamps.
+3. **Verification:** The resulting image is compared file-by-file against a real device partition using `build/85_device_partition_compare.py` to ensure no unintended modifications.
+
+This delta route was used for the v1.0.4 test image because the nine inputs for a full build were unavailable on this host. Forge corrected the full builder's gate-6 recorder-path allowlist and tested it against the v1.0.1 record; a full nine-input image has not been rebuilt here.
 
 See FM-BRINGUP.md, MEDIA-BRINGUP.md and CURRENT-STATUS.md for donor paths, hashes,
 build commands and validation. The `reference-firmware` release archives Mint

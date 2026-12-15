@@ -1,12 +1,16 @@
 # Q5 Lithium 7 bring-up — 2026-11-26
 
+**v1.0.4 test build (2026-12-15) is installed on one device, not yet released.** Its bounded helper is designed to repair daemon-side "disabled" drift when disconnected and issue a gated reconnect. The on-device helper logged a re-enable and reconnect, but the subsequent control showed Android itself could reconnect shortly after boot, so the original failure is not yet isolated.
+- **Installed:** rejoin helper (init service and shell script), unchanged D47 boot and logo.
+- **Pending:** reproduction with Android joining a second owner-controlled network, ideally after long uptime; 48-hour stability/battery soak; follow-up on the Wi-Fi-only boot tweak.
+
 **v1.0.3 (2026-11-29) is a kernel-only patch: D47 replaces the uptime-derived Wi-Fi MAC
 fallback with a deterministic address derived from the boot eMMC CID/PSN.** This kills the
 MAC drift (`00:08:22:xx` changing every reconnect). The first v1.0.3 boot changes the MAC
 once more (migration), then it is permanent. Details in `docs/releases/v1.0.3.md` and
 `.specs/bob-m6-stable-mac-spec.md`. The Wi-Fi "always-on-during-sleep" default is applied
-at runtime (`wifi_sleep_policy=0`); baking it into the system image is a queued follow-up
-(needs the full `apply_system_defaults.py` donor rebuild).
+at runtime (`wifi_sleep_policy=0`); the m5-patched SettingsProvider carrying
+that default is present on the test device and preserved in the v1.0.4 test image.
 
 **v1.0.1 packages the D43/R4 Wi-Fi and Wi-Fi-only/runtime refinements.**
 See [README.md](README.md), [installation](docs/INSTALL.md), and

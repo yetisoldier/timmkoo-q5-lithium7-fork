@@ -1,5 +1,7 @@
 # TIMMKOO Q5 — Lithium 7 Fork: Handoff & Touch Bring-Up Log
 
+> **Test build update, 2026-12-15:** v1.0.4 is installed on one Q5, not yet released. Its bounded rejoin helper logged a re-enable and reconnect after a daemon-side network switch, but a control showed Android's own chooser could also reconnect shortly after boot. A real second-network test and 48-hour soak remain pending.
+>
 > **Codex update, 2026-11-26:** The old touch-blocker diagnosis below is
 > superseded. **D34 fixes touch with coherent DMA buffers. D36 fixes speaker
 > initialization and the legacy speaker-on/off hooks.** The user confirmed

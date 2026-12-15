@@ -1,4 +1,4 @@
-# Install v1.0.1 on Q5 Gen 7 (Q5 Mint)
+# Install published v1.0.1 or the locally validated v1.0.4 test build on Q5 Gen 7 (Q5 Mint)
 
 Only for the **MT6582, 480×800 Mint-style Q5 with one front Home circle**.
 Read the README's compatibility and known-limits sections first.
@@ -9,9 +9,12 @@ Read the README's compatibility and known-limits sections first.
    and awake throughout the write.
 2. Back up internal files and accounts. A clean install erases them, including
    keys for adopted/encrypted microSD storage. Remove portable microSD cards.
-3. Download `Q5-Gen7-Lithium7-v1.0.1.zip` and its `.zip.sha256` from the v1.0.1
-   release. GitHub's Source code ZIP is not firmware.
-4. Compare the entire SHA-256 result with the checksum file, then extract:
+3. For the currently published version, download `Q5-Gen7-Lithium7-v1.0.1.zip`
+   and its `.zip.sha256` from the v1.0.1 release. The v1.0.4 package is a
+   locally installed test build, **not yet a public download**. GitHub's Source
+   code ZIP is not firmware.
+4. Compare the entire SHA-256 result with the checksum file for the version you
+   actually downloaded, then extract. For the published v1.0.1 bundle:
 
    ```powershell
    Get-FileHash .\Q5-Gen7-Lithium7-v1.0.1.zip -Algorithm SHA256
