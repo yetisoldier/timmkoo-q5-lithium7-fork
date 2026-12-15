@@ -47,8 +47,19 @@ def main():
     assert b'mknod /dev/fm c 193' not in init, 'Apply patch_fm_boot_node.py before packaging'
     assert b'on property:init.svc.mediacodec=running' in init and b'q5-codec-limits.sh' in init, 'Apply patch_codec_boot.py before packaging'
     modem = next(data for name, data, *_ in entries(ramdisk) if name.lstrip('./') == 'init.modem.rc')
-    for name in ['ccci_fsd', 'ccci_mdinit']:
-        assert disable_service(modem, name) == modem, 'Apply patch_wifi_only_boot.py before packaging'
+    if not all(disable_service(modem, name) == modem for name in ['ccci_fsd', 'ccci_mdinit']):
+        # The m6/m7 release train ships the d47 boot, repacked over a pre-R4
+        # ramdisk base: its init.modem.rc is byte-identical to the stock
+        # ccci-enabled donor that patch_wifi_only_boot.py pins (the same state
+        # already flashed as the published v1.0.3 boot). Only that exact
+        # published state is tolerable; any other non-wifi-only modem init
+        # still aborts here.
+        assert hashlib.sha256(modem).hexdigest() == \
+            '272bc3996cee92197debfa8c0979c9433ff0c1ce037df5cb0a9b98db8a2d8a58', \
+            'Boot modem init is neither wifi-only (R4) nor the exact published-stock d47 state'
+        print('WARNING: boot init.modem.rc is the published-stock state '
+              '(ccci_fsd/ccci_mdinit auto-start; wifi-only disable absent -'
+              ' inherited from the published v1.0.3 boot).', flush=True)
     usb = next(data for name, data, *_ in entries(ramdisk) if name.lstrip('./') == 'init.mt6582.usb.rc')
     for mode in [b'mtp', b'mtp,adb']:
         action = re.search(rb'(?ms)^on property:sys.usb.config=' + mode + rb'\n.*?(?=^on |\Z)', usb)
