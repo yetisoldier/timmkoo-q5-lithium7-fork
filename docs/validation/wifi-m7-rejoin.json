@@ -24,7 +24,7 @@
     "installed_files": ["/system/etc/q5-wifi-rejoin.sh", "/system/etc/init/q5-wifi-rejoin.rc"],
     "third_party_apps": 5,
     "system_apps": 81,
-    "adopted_storage": "present",
+    "adopted_storage": "key fingerprints unchanged at install; an adopted volume was not independently confirmed after boot",
     "crashes_since_boot": 0,
     "wifi_after_boot": "connected to the home network by the start-up recovery path"
   },
