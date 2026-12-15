@@ -292,27 +292,65 @@ def test_put_golden_command_sequence(tmp: Path) -> None:
     assert types is not None  # keep the import honest
 
 
+def test_path_extents_parsing(tmp: Path) -> None:
+    """path_extents covers every debugfs `stat` shape seen on the real images:
+    single-block extents, ranges, the single-line journal, and the legacy
+    indirect resize inode (which has NO EXTENTS section)."""
+    img = tmp / 'extents.ext4'
+    make_tiny_image(img)
+    editor = ImageEditor(img)
+    try:
+        editor.mkdir('/etc')
+        one = editor.tmp / 'one.bin'
+        one.write_bytes(b'x' * 100)                      # single data block
+        multi = editor.tmp / 'multi.bin'
+        multi.write_bytes(b'y' * (1024 * 2 + 700))       # spans 3 blocks
+        for local, remote in ((one, '/etc/one.bin'), (multi, '/etc/multi.bin')):
+            editor.put(local, remote)
+        one_blocks, multi_blocks = (sorted(DELTA.path_extents(img, p))
+                                    for p in ('/etc/one.bin', '/etc/multi.bin'))
+        # make_tiny_image: 32 MiB / 1 KiB blocks = 32768 physical blocks.
+        assert len(one_blocks) == 1, one_blocks                 # `(0):NNN` form
+        assert len(multi_blocks) == 3 and multi_blocks[1:] == [multi_blocks[0] + 1,
+                                                              multi_blocks[0] + 2], multi_blocks
+        assert one_blocks[0] not in multi_blocks, (one_blocks, multi_blocks)
+        journal = DELTA.path_extents(img, '<8>')
+        assert journal, 'journal extent blocks not parsed'
+        # The resize inode is legacy indirect on this mke2fs layout (no EXTENTS
+        # section); the guarded stat keeps the fixture premise explicit.
+        stat = DELTA.readonly_debug(img, 'stat "<7>"').clean_stdout
+        assert 'EXTENTS:' not in stat, 'fixture assumption changed: <7> is extents-based'
+        resize = DELTA.path_extents(img, '<7>')
+        assert resize, 'legacy indirect blocks of the resize inode <7> not parsed'
+        assert all(block < 32768 for block in journal | resize), (journal, resize)
+    finally:
+        editor._scratch.cleanup()
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='q5-delta-tests-') as name:
         tmp = Path(name)
-        print('1/5 input-sha-mismatch abort + wrong-base abort ... ', end='', flush=True)
+        print('1/6 input-sha-mismatch abort + wrong-base abort ... ', end='', flush=True)
         test_input_sha_mismatch_aborts(tmp)
         print('PASS')
-        print('2/5 tampered result fails real gate 1 ... ', end='', flush=True)
+        print('2/6 tampered result fails real gate 1 ... ', end='', flush=True)
         test_tampered_result_fails_gate(tmp)
         print('PASS')
-        print('3/5 allowed-difference policy (extra/change/removal/shrink/lost+found) ... ', end='', flush=True)
+        print('3/6 allowed-difference policy (extra/change/removal/shrink/lost+found) ... ', end='', flush=True)
         test_allowed_difference_policy()
         print('PASS')
-        print('4/5 release-stamp code path + duplicate/missing-key aborts ... ', end='', flush=True)
+        print('4/6 release-stamp code path + duplicate/missing-key aborts ... ', end='', flush=True)
         test_release_stamps(tmp)
         print('PASS')
-        print('5/5 put() golden debugfs command sequence ... ', end='', flush=True)
+        print('5/6 put() golden debugfs command sequence ... ', end='', flush=True)
         test_put_golden_command_sequence(tmp)
+        print('PASS')
+        print('6/6 path_extents parsing (single-block/range/journal/legacy-indirect) ... ', end='', flush=True)
+        test_path_extents_parsing(tmp)
         print('PASS')
     print('PASS: delta-script aborts (input pin, wrong base, tampered image/gates),'
           ' allowed-difference policy, builder release-stamp code path,'
-          ' builder put() golden sequence')
+          ' builder put() golden sequence, extent parsing')
 
 
 if __name__ == '__main__':

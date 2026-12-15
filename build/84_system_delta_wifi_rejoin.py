@@ -62,7 +62,7 @@ LOST_FOUND = '/lost+found'
 LS_LINE = re.compile(r'^\s*(?P<inode>\d+)\s+(?P<mode>\d{5,6})\s*\((?P<nlink>\d+)\)\s+'
                      r'(?P<uid>\d+)\s+(?P<gid>\d+)\s+(?P<size>\d+)\s+'
                      r'(?P<mtime>\d{2}-\S{3}-\d{4}\s+\d{2}:\d{2})\s+(?P<name>.+?)\s*$')
-EXTENT_LINE = re.compile(r'\((?:ET )?\d+(?:-\d+)?\):\s*(\d+)-(\d+)')
+EXTENT_LINE = re.compile(r'\((?:ET )?(\d+)(?:-(\d+))?\):\s*(\d+)(?:-(\d+))?')
 
 
 class Entry(NamedTuple):
@@ -179,14 +179,30 @@ def attach_content_hashes(image, entries, scratch: Path) -> Dict[str, Entry]:
 
 def path_extents(image, path) -> Set[int]:
     """Physical ext4 blocks of a path (debugfs `stat`, read-only), for the
-    byte-level block classification."""
+    byte-level block classification. Handles range and single-block extents
+    (`(0-2):33304-33306`, `(0):14943`), `ET`-flagged and multi-extent lines,
+    and legacy indirect-mapped inodes (the resize inode's `stat <7>` has no
+    EXTENTS section; its output is an indirect block map)."""
     text = readonly_debug(image, f'stat "{path}"').clean_stdout
-    section = text.split('EXTENTS:', 1)[-1].split('INDIRECT BLOCKS', 1)[0]
     blocks: Set[int] = set()
+    if 'EXTENTS:' not in text:
+        for found in re.findall(r'\((?:DIND|EIND|IND):(\d+)\)', text):
+            blocks.add(int(found))
+        for found in re.finditer(r'\((?:\d+(?:-\d+)?)\):(\d+)(?:-(\d+))?', text):
+            low = int(found.group(1))
+            high = int(found.group(2)) if found.group(2) else low
+            blocks.update(range(low, high + 1))
+        return blocks
+    section = text.split('EXTENTS:', 1)[-1].split('INDIRECT BLOCKS', 1)[0]
     for line in section.splitlines():
-        found = EXTENT_LINE.search(line)
-        if found:
-            blocks.update(range(int(found.group(1)), int(found.group(2)) + 1))
+        for found in EXTENT_LINE.finditer(line):
+            low = int(found.group(3))
+            high = int(found.group(4)) if found.group(4) else low
+            blocks.update(range(low, high + 1))
+            if found.group(1) or found.group(2):
+                logical = int(found.group(2)) if found.group(2) else int(found.group(1))
+                span = high - low + 1
+                assert logical + 1 <= span, f'extent logical/physical mismatch: {line!r}'
     return blocks
 
 
@@ -387,10 +403,15 @@ def write_report(report_path, input_image, output_image, input_entries,
               f'differing/added/removed {len(changed)}']
     if changed:
         lines.append('differing paths: ' + ', '.join(changed))
-    lines += ['', '## security.selinux xattr of the changed paths (in; must equal out)']
+    lines += ['', '## security.selinux xattr of the changed paths']
     for path in sorted(allowed_changed_paths):
-        lines.append(f'  {path}: {input_selinux.get(path)} '
-                     f'(identical to output: {input_selinux.get(path) == output_selinux.get(path)})')
+        before = input_selinux.get(path)
+        after = output_selinux.get(path)
+        if path not in input_entries:
+            lines.append(f'  {path}: new in the output; label {after}')
+        else:
+            assert before is not None and after is not None, path
+            lines.append(f'  {path}: {before} (identical to output: {before == after})')
     lines += ['', '## lost+found / bookkeeping subtree']
     lines += sorted(f'  {path}' for path in set(bookkeeping_paths)) or ['  (untouched)']
     lines += ['', '## byte-block classification (4 KiB blocks)']
