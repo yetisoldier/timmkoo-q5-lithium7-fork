@@ -68,7 +68,7 @@ def main():
     mode.add_argument('--factory-reset', action='store_true',
                       help='Erase internal apps/files/adopted-storage keys')
     mode.add_argument('--upgrade', action='store_true',
-                      help='Preserve data; v1.0.1 over official v1.0.0/v1.0.1 only')
+                      help='Preserve data; tested v1.0.4 or v1.0.1 over official v1.0.0/v1.0.1 only')
     p.add_argument('--reboot', action='store_true')
     a = p.parse_args()
     adb = ['adb', '-s', a.serial]
@@ -95,7 +95,8 @@ def main():
     before = None
     if a.upgrade:
         build = json.loads((a.directory / 'system-build.json').read_text())
-        assert build['release_version'] == '1.0.1', 'Upgrade target must be the tested v1.0.1'
+        assert build['release_version'] in {'1.0.1', '1.0.4'}, \
+            'Upgrade target must be the tested v1.0.1 or v1.0.4'
         before = prepare_upgrade(shell)
     shell('twrp unmount system')
     mounts = [line.split() for line in shell('cat /proc/mounts').splitlines() if line.strip()]
