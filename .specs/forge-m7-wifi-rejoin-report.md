@@ -431,3 +431,239 @@ For **Hera** (next steps; earlier §8 items stay valid):
 3. §8 items 2–3 (O2 probe, R2 dumpsys capture) still pending; §6.1–6.6 device
    gates unchanged after this acceptance (the on-device Wi-Fi behavior is
    unchanged by the carry-over: the APK is byte-identical to what runs now).
+
+## 10. Continuation — release packaging workstream (v1.0.4 installer gate + bundle)
+
+Adds the RELEASE PACKAGING step Hera/Bob requested after §9: the recovery
+installer now accepts the v1.0.4 bundle, and the v1.0.4 install bundle is built
+and verified end-to-end on this machine. Earlier sections 1–9 unchanged.
+Branch `m7-wifi-rejoin` gains two commits: `fb98375` (installer gate) and
+`fb9ce40` (packager repair, §10.3 — reported per the standing rule). Never ran
+the installer; never ran adb; no device contact.
+
+### 10.1 Installer change (commit `fb98375`)
+
+`build/install_adb_recovery.py`, exactly two spots (git diff reviewed):
+
+- the upgrade-target gate: `assert build['release_version'] in {'1.0.1', '1.0.4'}`,
+  message `Upgrade target must be the tested v1.0.1 or v1.0.4`;
+- `--upgrade` argparse help: `Preserve data; tested v1.0.4 or v1.0.1 over
+  official v1.0.0/v1.0.1 only`.
+
+Unchanged, verified by diff: the installed-source check (`{'1.0.0', '1.0.1'}`),
+manifest sizes/hashes, boot 16 MiB / logo 3 MiB exact-size asserts, root-shell,
+board platform, TWRP presence, dumchar layout, fstab, no-PTY transport fixture
+test, partition writes with bounded readback verification, data-fingerprint
+preservation, factory-reset/upgrade exclusivity — every existing behaviour.
+
+### 10.2 Test for the version gate (commit `fb98375`)
+
+The existing installer test `tests/test_recovery_install_modes.py` was EXTENDED
+(new class `UpgradeTargetGate`; final file sha `3355ae0e…74530a7`). It drives
+the REAL `installer.main()` in `--upgrade` mode — the real assertion path, not a
+copy — against a temp bundle (boot.img/logo.bin exactly partition-sized,
+deterministic contents) with every adb call stubbed (`subprocess.check_output`,
+`run` and `Popen` are all patched, so no real adb/device/flash can be touched;
+the first binary transport call raises a sentinel that PROVES the gate passed
+while stopping the flow before any device I/O):
+
+- `1.0.1` and `1.0.4` accepted (subtests): `cat /system/etc/q5-release.json`
+  seen (installed-source check still runs), flow stops exactly at the transport
+  stage (last shell command `cat /proc/mounts`);
+- `1.0.5` and `1.0.0` refused (subtests): exact gate message asserted, and the
+  flow stops after exactly the five pre-gate board checks — no `twrp` command,
+  no release stamp, no data fingerprint;
+- `--help` output states the tested targets (unwrapped text assert).
+
+`python3 tests/test_recovery_install_modes.py` → `Ran 10 tests … OK` (was 7;
+none of the original 7 modified). Full host battery re-run: `tests/
+test_wifi_rejoin.py`, `tests/test_delta_wifi_rejoin.py` (7/7),
+`tests/test_wifi_startup_recovery.py` — all PASS.
+
+### 10.3 Packaging — exact command, one reported defect+repair, pin preflight
+
+Preflight (all asserted before packaging): `out/boot-d47.img` size 16,777,216
+sha `96e0418e…` (== Hera's device-verified pin), `out/m7/system.img` size
+761,761,792 (= 185,977 × 4096; ≤ 0x33400000) sha `b96b2a6e…` (== the task pin,
+re-asserted immediately before packaging), logo `8dfee5d0…` (3,145,728 B),
+Mint scatter `099f2d7a…`, no stale `out/Q5-Gen7-Lithium7-v1.0.4*` outputs.
+
+Naming reconciliation (no tool modified for this): the packager derives its
+system record sidecar as `out/m7/system.json` (`--system` path with
+`.with_suffix('.json')`), while the committed delta tool wrote the same record
+as `out/m7/system-build.json`. Resolved by a byte-identical COPY (`cmp` ==
+empty, both sha `829a2a74…`); the packager then re-asserts its
+`output_sha256` against the actual image, so the record↔image binding is
+enforced at packaging time. Nothing substituted.
+
+**Defect found, blocking, repaired (commit `fb9ce40`, build/package_checkpoint.py
+final sha `a3f8f793…690fc7cfc`):** the FIRST packaging attempt aborted with the
+exact error `AssertionError: Apply patch_wifi_only_boot.py before packaging`
+(build/package_checkpoint.py line 51; no output created — verified absent
+after the failed run). Diagnosis (read-only, ramdisk entries of both 16 MiB
+boots): the wifi-only precheck hard-required the v1.0.1-era D43/R4 state
+(`ccci_fsd`/`ccci_mdinit` disabled) that only the v1.0.1 release boot ever had
+(`init.modem.rc` sha `0b9904cf…`); BOTH post-m5 boots — `out/boot-d43.img` and
+the published v1.0.3 `out/boot-d47.img` — carry the stock modem init (sha
+`272bc399…`, exactly the donor that `build/patch_wifi_only_boot.py` pins),
+because the m6 boot was repacked over the pre-R4 d42-r3 16 MiB base. With the
+old check, no current-train boot could EVER be packaged; but the m7
+architecture pins the EXISTING d47 boot for v1.0.4 (bob-m7 spec: "matching d47
+boot image (out/boot-d47.img)" / "existing d47 boot"; §9.7 item 1; the task's
+own input list). So the check, not the inputs, was stale.
+
+The minimal repair keeps the invariant byte-pinned: the packaged boot's modem
+init must still be ONE of two exact states — (a) wifi-only R4 (unchanged
+`disable_service` idempotence) or (b) the exact published-stock donor bytes
+(`272bc399…`, the same sha `patch_wifi_only_boot.py` itself pins) — with a
+loud WARNING printed for (b) at every packaging run; ANY other bytes still
+abort. Replay (`~/.hermes/cache/scratch/opencode/forge-m7/
+wifi_only_gate_harness.py`):
+R4 state → accepted, no warning; published-stock d47 state → accepted,
+warning; one-byte-doctored modem rc (`6c9a4975…`) → ABORT (`Boot modem init is
+neither wifi-only (R4) nor the exact published-stock d47 state`).
+
+Successful run (inputs unchanged; first line is the designed warning):
+
+```
+python3 build/package_checkpoint.py --boot out/boot-d47.img \
+  --system out/m7/system.img --logo out/release-v1.0.1/bundle/logo.bin \
+  --scatter out/release-v1.0.1/bundle/MT6582_Android_scatter.txt \
+  --out out/Q5-Gen7-Lithium7-v1.0.4 --release-version 1.0.4
+→ WARNING: boot init.modem.rc is the published-stock state (ccci_fsd/
+  ccci_mdinit auto-start; wifi-only disable absent - inherited from the
+  published v1.0.3 boot).
+→ out/Q5-Gen7-Lithium7-v1.0.4.zip
+```
+
+Install template provenance: the packager copied its OWN template
+`ROOT/build/install_adb_recovery.py` into the bundle (line 142) — that is the
+repository's UPDATED installer post-`fb98375`, consistent with the fix: the
+bundle copy is byte-identical to `build/install_adb_recovery.py` (both sha
+`291e68ff…`) and contains the new `{'1.0.1', '1.0.4'}` gate.
+
+### 10.4 Bundle verification (all checks green)
+
+`out/Q5-Gen7-Lithium7-v1.0.4/` — 26 files (24 manifest-covered payloads + the
+tool-written `SHA256SUMS`/`manifest.json`); 3 pinned images:
+
+| file | bytes | sha256 |
+|---|---|---|
+| boot.img | 16,777,216 | `96e0418ea791b9a06a18bb35843c802285f284fa9f0b0beb29327d1c01a95694` |
+| system.img | 761,761,792 | `b96b2a6e0c0e650d8ac92979b2c57022fcaff6b1babf2b86badd0acd56fe2725` |
+| logo.bin | 3,145,728 | `8dfee5d07788fdcd019d4c9963b05f6f54de0e251d2909a01b612a771eb4ac02` |
+| MT6582_Android_scatter.txt | 6,951 | `099f2d7a7a5888faf95ff9918ae5ad511c2746a0de37a4ccebc1f26f5bc5a90a` |
+| install-adb-recovery.py | 6,598 | `291e68ff4ec852e168797dca5949722567913b82d2c114b280815a2c8a652bc6` |
+| system-build.json | 4,694 | `829a2a74b41c2d231e01c97fef0b055fce46fa74e1adadef54dceebae756ca77` |
+| README.txt | 5,414 | `55fa7d315b09393f334efc09d7834edbe64b59b644e40bdd9031b9cfb1b62213` |
+| README.md | 7,469 | `0f35a39673b66abca0509a979133532b9a00ad5238e26f5d7055a2b462cba37e` |
+| THIRD-PARTY-NOTICES.md | 3,137 | `75c60116b1698fe4b7971e5b531fdabe58643b1cb1e1ae38dfc13a8d4db5da0c` |
+| SHA256SUMS | 2,142 | `e60f0e5567b3ff7a58d540b3794f577d1474267b654bb4e43dbfb66a041ba410` |
+| manifest.json | 3,267 | `7afd8687a93da0e988e49008f05d597a4758fa5a03c370edecd13f640ef6a886` |
+| docs/BUILDING.md | 5,126 | `25b0188f4b31261ed9b657ce705e6409955d6110c233a635a78efc445878f6c9` |
+| docs/CHRONICLE-COMPAT.md | 1,546 | `f0c6de667d8294d283850902f77dda7cd355991795a80fc0cb98d13491bf0167` |
+| docs/INSTALL.md | 5,373 | `732cf6aac52b03af6b68d829de20c6bbba2f91ce8fbe11685ab42ad55e98f7a4` |
+| docs/OPTIONAL-CLIENTS.md | 1,722 | `ddcf66909084c83fef1fd2bff12c97fe05ee96fc3293c534b7ce10674e50ebd2` |
+| docs/images/fm-v1.0.0.png | 26,387 | `6cb753e6b7534139c3c9028ba9b8c39989d3fa42fed95bfe98ac3c0868f50eef` |
+| docs/images/home-v1.0.0.png | 539,965 | `7e85267be367d19c44e47602ba79036d4c48e119b18d0b27fd11c06d7acf7df1` |
+| docs/images/navigation-v1.0.0.png | 48,270 | `b9cd6bc5dfbc6d2baa1739ada0c7616c60c08040fff809495c617577c8d94abd` |
+| docs/licenses/Apache-2.0.txt | 11,358 | `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
+| docs/licenses/AudioRecorder-LICENSE.txt | 35,107 | `1ae84b4fe0c797eabace59dee86c8ac3f644dd6f6e9f074d6f083b29d86a59b3` |
+| docs/licenses/Linux-COPYING.txt | 18,693 | `af8067302947c01fd9eee72befa54c7e3ef8a48fecde7fd71277f2290b2bf0f7` |
+| docs/releases/v1.0.0.md | 2,657 | `7c248bd4ca9c79344e47b3f2f583f13c8610b0dcf1607a29f755d677f932e4ce` |
+| docs/releases/v1.0.1.md | 2,774 | `82992000427c4ef9d3afbe30e573629ddbeedcbb8f2d9c3a64f1f6d6a1010580` |
+| docs/releases/v1.0.3.md | 2,691 | `c99bf6dc839d1b2f27fcf84f8c8359115a9acfd2c5c96e0cb1f03d3228617844` |
+| docs/validation/release-v1.0.1.json | 1,958 | `58802cd99aa463ec4b78076be0a675b22c46f23546ddc11627c48329e5fb07b0` |
+| docs/validation/wifi-d43-rapid.json | 923 | `b189ea99e4e55a2c933a49bfc85c8bbdcc31200e23f8a11d0c4c932f9c83f9f3` |
+
+Siblings: `out/Q5-Gen7-Lithium7-v1.0.4.zip` — 332,780,538 B, sha
+`9af4f5a064f25b4e8045236aea1dd99fbf6f00a2dcf85ee00a916fc72319e3d0`
+(`.zip.sha256` sidecar `63e3bf6f…` contains exactly that line).
+
+Verified programmatically (this machine): manifest rows for boot.img/logo.bin/
+system.img == actual files == the pinned inputs; system.img 761,761,792 B
+= 185,977 × 4096 (≤ 0x33400000, the installer's ANDROID partition size);
+bundle installer == repository updated installer AND carries the new gate;
+system-build.json == `out/m7/system.json` == `out/m7/system-build.json`,
+`release_version` = "1.0.4"; bundle scatter byte-identical to the v1.0.1
+Mint reference scatter; `SHA256SUMS` covers all 24 manifest rows; zip entry
+set == 24 payloads + SHA256SUMS + manifest.json, every entry byte-identical
+to the bundle dir, same shape as the released v1.0.1 zip (`SHA256SUMS` +
+`manifest.json` inside the zip there too) plus `docs/releases/v1.0.3.md`
+(added to `docs/` by the m6 release — the packager embeds `docs/` verbatim);
+README.txt header reads `Lithium 7 for Q5 Gen 7 (Q5 Mint) v1.0.4`.
+`zip.testzip()` ran clean inside the packager; NEVER ran the installer; NEVER
+ran adb.
+
+### 10.5 Deviations / notes for validation
+
+1. **The inherited boot state (product-relevant, needs Hera/Bob decision — see
+   §10.6):** the packaged boot's ramdisk has `ccci_fsd`/`ccci_mdinit`
+   AUTO-START enabled (stock modem init). This state flashed to the device as
+   part of v1.0.3 (whose release doc says "Kernel/boot-image only ... Nothing
+   else" and lists only the two kernel files — factually true for the kernel,
+   but the doc implies the boot equals v1.0.1's D43/R4 boot plus those files,
+   which is not the case: the v1.0.1 wifi-only ccci-disable IS absent from the
+   d47 boot, so doc line and artifact diverge). The device has run this state
+   since v1.0.3 (Hera, 14-day uptime, healthy). v1.0.4 does NOT change it
+   (bundle boot == device boot, byte-identical, idempotent rewrite at
+   install). The packager repair preserves byte-pinning + the warning so the
+   state stays visible instead of being silently blessed.
+2. **Sidecar naming** (§10.3): `out/m7/system.json` created as a byte-identical
+   copy of the delta's committed-shape record `out/m7/system-build.json`; the
+   packager enforces its `output_sha256` against the actual image.
+3. **`docs/INSTALL.md` embedded in the bundle is still v1.0.1-worded** (title
+   "Install v1.0.1…", references the v1.0.1 zip name; the README.txt header
+   above it does say v1.0.4). Pre-existing packager behaviour (verbatim
+   `docs/` embed), left unchanged here; see §10.6 open item.
+
+### 10.6 Open items
+
+For **Bob/Hera**:
+1. Decide the train's `ccci`/wifi-only boot policy: either consciously accept
+   the current stock-state boot (device has run it since v1.0.3) or schedule an
+   R4 restoration in a later release — `build/patch_wifi_only_boot.py` can be
+   applied to any d47-series boot unchanged (its `272bc399…` pin matches the
+   current boots byte-exactly; kernel untouched), after which the packager's
+   original assertion path resumes and the WARNING disappears. Do NOT
+   ship both cuts unaligned.
+2. Correct or annotate `docs/releases/v1.0.3.md` ("Nothing else" claim, §10.5
+   item 1) and refresh `docs/INSTALL.md` for a v1.0.4-worded guide (§10.5
+   item 3); both land in the NEXT bundle's verbatim `docs/` embed.
+3. Flash + device gates: the bundle's installer performs readback-verified
+   writes of boot/logo/system with the data-preserving `--upgrade` path
+   (installed source `1.0.0`/`1.0.1`; target stamp now accepted as
+   `1.0.1`/`1.0.4`).
+
+For **Karen** (replay pointers; all host-only):
+1. Installer gate: `python3 tests/test_recovery_install_modes.py` (10 tests
+   OK; the new class drives the REAL assertion path with every adb primitive
+   patched out — `check_output`/`run`/`Popen` — so no adb/device contact is
+   possible inside the tests).
+2. Packing + verification: §10.3 command (idempotently reproducible from the
+   pinned inputs; preflight pins + `out/Q5-Gen7-Lithium7-v1.0.4*` absence
+   asserted first), then the §10.4 checks — all sha-pinned above.
+3. Gate-repair controls: `python3 ~/.hermes/cache/scratch/opencode/forge-m7/
+   wifi_only_gate_harness.py` (R4 green / published-stock green+warning /
+   doctored abort).
+4. The two commits to review: `fb98375` (installer+test; diff is exactly the
+   two installer lines), `fb9ce40` (packager; diff is exactly the one gate
+   block). Detached-copy validators at 81be943 are unaffected; no §9 files
+   changed after that commit.
+
+### Short summary (reply body)
+
+Installer: upgrade target expanded to {'1.0.1','1.0.4'} without touching any
+other check; help text updated; gate exercised via the real main() in the
+extended `tests/test_recovery_install_modes.py` (10/10 OK; 1.0.5/1.0.0 refuse
+at the gate). Commits `fb98375` + `fb9ce40` on `m7-wifi-rejoin`. Bundle
+`out/Q5-Gen7-Lithium7-v1.0.4(.zip)` built from the pinned d47 boot
+(`96e0418e…`), m7 delta system (`b96b2a6e…`), v1.0.1 logo + Mint scatter —
+manifest/sizes/hashes/4096-alignment/installer-parity/system-build.json
+release_version 1.0.4 all verified; zip sha `9af4f5a0…`. One packager defect
+(stale v1.0.1-era wifi-only boot assertion blocking every current-train boot)
+found, minimally repaired with byte-pinning + warning, controls recorded;
+`out/m7/system.json` sidecar naming reconciled byte-identically. Device state
+note for Hera/Bob: the boot's ccci auto-start is the published-stock state
+inherited from v1.0.3 — unchanged by v1.0.4, decision open (§10.6); the
+installer and adb were never run.
