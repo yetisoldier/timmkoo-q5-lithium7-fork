@@ -1,70 +1,131 @@
-# Hermes brief, v1.0.4 workstream: Q5 does not rejoin Wi-Fi automatically after losing the link
+# Hera brief, v1.0.4 workstream: Q5 does not rejoin Wi-Fi automatically after losing the link
 
-Status: **static analysis complete; live on-device evidence pending** (device is powered but
-physically out of reach and asleep). Nothing below has been confirmed on the device unless marked "verified".
-Bob should design only after the evidence section is filled from a root-ADB snapshot
-(`~/projects/diagnostics/snap.sh`), except for the one robustness item marked "code-proven" (K3).
+Status: **root cause established on the device** (2026-12-15 07:18 to 07:50, root ADB; read-only
+apart from the logged experiments in "Experiments"). Next stage: Bob (architecture) produces the
+fix design; then Forge implements, Karen validates, Hera flashes and verifies on the device.
 
-## Observed (owner, 2026-12-14)
+## What the owner saw
 
-- Device is v1.0.3 (kernel tag d47, boot image SHA-256 96e0418e...), data-preserving install of v1.0.1 system.
-- Associated to the home network between 17:00 and 18:00, then carried out of the house (out of range).
-- It did not rejoin on return. At 21:30 it had no active association (UniFi Integration API
-  `clients`), no wireless adb listener, and it was not on USB.
-- Earlier history: on v1.0.0 the owner already needed manual reconnects ("AP authentication
-  timeouts"). v1.0.1 added a bounded startup helper. Owner reports auto-connect still failing.
-- Router rules ruled out: none of the 25 UniFi firewall policies references any MAC this device has used.
+- Connected at home on 2026-12-14 at 17:15 by selecting the network, carried out of range, joined a
+  second saved network at 18:25, came home. The Q5 never rejoined the home network.
+- It stayed off the router all night (UniFi watcher: absent from 21:41 until 07:45).
+- History: manual reconnects have been needed on every release since v1.0.0.
+- Router rules ruled out: none of the 25 UniFi firewall policies references any address this device has used.
 
-## Verified code facts (repo tree + shipped artifacts)
+## Device state at 07:21 (v1.0.3, uptime 14 days, no reboot since the last flash)
 
-Kernel (prepared d47 tree; `conn_soc/drv_wlan/mt_wifi/wlan`, file:line):
+| Observation | Value |
+|-------------|-------|
+| Daemon view of saved networks (`wpa_cli list_networks`) | `0 crazy [DISABLED]`, `1 MACTIRIRISHDANCE` (enabled) |
+| Framework older per-network flag (`dumpsys wifi`, printed as `- DSBLE`) | network 0 **DISABLED**; network 1 normal |
+| Framework newer selection status | both `NETWORK_SELECTION_ENABLED` |
+| Daemon connection mode | `STA_AUTOCONNECT 0`, set by the framework at every daemon start |
+| Supplicant state | DISCONNECTED; wlan0 NO-CARRIER |
+| `settings get global wifi_sleep_policy` | `2` (the `0` recorded on 2026-11-28 is no longer present; see A7) |
+| Framework scan results | home network present at -54 dBm and -64 dBm |
+
+## Confirmed causal chain (native command history in `dumpsys wifi` reaches back to 12-14 12:03)
+
+1. 17:15:47 the framework restarted the daemon; at 17:15:50 it set `STA_AUTOCONNECT 0` and `SCAN_INTERVAL 15`.
+2. 17:15:57 and 17:16:03 the owner selected the home network: `SELECT_NETWORK 0` + `RECONNECT` (connected).
+3. **18:25:56 `ADD_NETWORK -> 1`, then `SELECT_NETWORK 1` + `RECONNECT`.** The framework's connect path
+   for a user-selected network (`enableNetwork(..., disableOthers=true)`) marks every other saved
+   network disabled in its older flag and disables it in the daemon. The home network was switched
+   off here, as a side effect of joining the second network.
+4. **From 18:25:56 to 07:21 the framework issued no further `SELECT_NETWORK`, `RECONNECT`,
+   `ENABLE_NETWORK` or `DISABLE_NETWORK` for either network.** Nothing reverses step 3 when the
+   device later disconnects from the selected network.
+5. The framework's scanning ran continuously and correctly all night:
+   - screen off: a hardware "disconnected PNO" scan about every 30 s (`SCAN TYPE=ONLY -> true`), each
+     ending `onPnoNetworkFound: results len = 0`, while at home;
+   - the 20-minute watchdog fired on schedule (04:45, 05:05 ... 07:25), each with one ordinary scan
+     passed to the chooser;
+   - screen on: one periodic scan passed to the chooser (07:18:05, 07:25:50, 07:31:49, 07:33:22).
+   The chooser (`WifiQualifiedNetworkSelector.selectQualifiedNetwork`) returned no candidate every
+   time: no `connectToNetwork` entry, and zero connection attempts ever rate limited.
+6. The daemon cannot recover this on its own: it holds the home network disabled and is told not to choose.
+
+Result: after visiting any other saved network, the home network cannot be rejoined automatically
+until a person selects it by hand. That matches every report since v1.0.0.
+
+## Experiments on the device (each marked in logcat under tag `Q5Diag`)
+
+| Id | Action | Result |
+|----|--------|--------|
+| A | `wpa_cli enable_network 0` (both networks then enabled in the daemon), wake the screen | The framework still issued no connect order; the device stayed DISCONNECTED. There are two independent locks: the daemon-side disable, and the chooser not nominating the network. |
+| B | `wpa_cli sta_autoconnect 1` (daemon allowed to choose), about 2 minutes | The daemon stayed DISCONNECTED, began scanning only after 60 s and never connected. Allowing the daemon to choose is not a sufficient fix on this stack. Restored to 0 afterwards. |
+| C | `wpa_cli reconnect` (one explicit order) | **ASSOCIATED in 5 s; COMPLETED with IPv4 192.168.1.57 in 15 s.** The framework accepted the connection (NetworkAgent WIFI CONNECTED, address request done), the router shows the device, name lookups resolve, outside ping 4 of 4. |
+| D | Wake by injected key | Works, but the screen sleeps again after about 8 s (very short screen timeout). |
+
+Not available on this ROM: `cmd wifi` ("No shell command implementation"). The chooser's own log
+could not be enabled from a shell (`settings put global wifi_verbose_logging_enabled 1` and
+`dumpsys wifi set-verbose-logging enabled` both left the `WifiQualifiedNetworkSelector` log empty).
+That setting was restored to unset.
+
+## Corrections to the 2026-12-14 static reading
+
+| Earlier statement | Corrected by device evidence |
+|-------------------|------------------------------|
+| A1: with the screen off the framework runs no scan at all | Not accurate in practice for this ROM: the hardware "PNO" scan runs about every 30 s and the watchdog every 20 minutes, so scans do happen while asleep. Scanning was never the blocker. |
+| A6: the v1.0.1 helper only covers start-up | Confirmed, and it cannot help here: it calls `reassociate`, which only considers enabled networks, and the network is disabled. |
+| M1 (no scanning when screen off) | Not supported: scanning ran all night. |
+| M3 (suspend interrupting a handshake) | Not supported: experiment C associated in 5 s from a screen-off state on battery power the previous night and plugged in this morning. |
+| M5 (Wi-Fi switched off at screen-off) | Refuted by code and by the dump: Wi-Fi stayed enabled all night. |
+
+## Still open (for Bob; the device is available on request)
+
+1. Why `selectQualifiedNetwork` returns no candidate for a network whose newer selection status is
+   enabled while its older flag is disabled. Candidates to test: the branch that reads the last user
+   selection, the "connected or connecting" early exit, the BSSID blacklist, or a store method that
+   consults the older flag. This decides whether the framework needs a patch or a userspace measure is enough.
+2. Why the hardware PNO scan reports zero networks at home. If its network list is built only from
+   networks whose older flag is enabled, this and item 1 share one cause.
+3. Whether a daemon-initiated connection (experiment C) leaves the framework's bookkeeping correct
+   across a later disconnect and reconnect.
+
+## Constraints for the design
+
+- Wi-Fi reconnect path only. Touch, Home, speaker, USB, FM, codec and audio fixes (D1 to D46) and the
+  stable MAC (D47) are preserve-list.
+- Experiment C shows a viable mechanism: re-enable the saved networks the framework considers enabled,
+  then issue an explicit reconnect, bounded and battery-aware, while the device is disconnected and
+  has such networks. The design must also decide whether the framework should stop leaving other
+  networks disabled, or be repaired so the chooser nominates them again.
+- Do not clear saved networks, accounts or adopted storage. Do not write NVRAM or protected partitions.
+- Validation evidence: `wpa_cli list_networks` flags, the native command history in `dumpsys wifi`,
+  the `WifiConnectivityManager` log, and the router's view of the device.
+
+## Static code facts (2026-12-14, retained; file:line)
+
+Kernel (prepared d47 tree, `conn_soc/drv_wlan/mt_wifi/wlan`):
 
 | # | Fact | Location |
 |---|------|-----------|
 | K1 | Screen-off runs `wlanEarlySuspend()`: sets `fgIsUnderEarlierSuspend=true` and installs the chip's network-address (ARP/wake pattern) filter for the current IPv4 address. It does not stop the driver or tell the chip anything. | `os/linux/gl_init.c:2459-2591` |
 | K2 | Wake runs `wlanLateResume()`: clears the flag, queries the chip's BSS state once, then clears the address filter. It never requests a scan or reassociation. | `gl_init.c:2593-2700` |
-| K3 | `wlanLateResume` has two early `return`s **before** the filter is cleared at line 2681: "ip is not avaliable" (no IPv4 on wlan0, lines 2655-2656) and "ipv6 is not avaliable" (lines 2669-2670; CONFIG_IPV6=y in this build). Wake with no address leaves the screen-off filter installed. **Code-proven hole; device impact unknown** (firmware behaviour is a blob). | `gl_init.c:2593-2700` |
-| K4 | The only mismatch recovery after wake: if the chip reports infrastructure mode with a link state that differs from the driver's, `nicCmdEventGetBSSInfo` aborts the driver state machine with `DISCONNECT_REASON_CODE_RADIO_LOST`, which should surface a disconnect to userspace. A query timeout or a non-infrastructure mode reply falls through silently. | `nic/nic_cmd_event.c:1859-1890`, `wlan_oid.c:11015-11054` |
-| K5 | Host-interface suspend/resume are empty stubs (`return 0`). Chip core suspend/resume only toggles clock control. No host-sleep message is sent to the chip. | `os/linux/hif/ahb/ahb.c:2354-2378`, `conn_soc/common/linux/pri/wmt_dev.c:306-319` |
-| K6 | Wake locks in the driver: "WLAN AHB ISR" 20 ms after each interrupt (D46 changed 100 to 20 ms in v1.0.1), "WLAN TX THREAD" around transmit, "WLAN AP" (AP mode). **No wake lock spans a scan, an association or the 4-way handshake.** v1.0.1 was the first build in which the device actually reaches deep sleep, so an association begun with the screen off is now exposed to suspend between frames. Hypothesis, not a finding. | `gl_kal.c:774-786`, `gl_kal.c:2956-3003`, `ahb.c:1884` |
-| K7 | No `enable_irq_wake`/`irq_set_wake` anywhere in the conn_soc driver; whether the Wi-Fi interrupt can wake a suspended system depends on the platform irqchip and is unverified. | grep of `conn_soc` |
+| K3 | `wlanLateResume` has two early `return`s before the filter is cleared at line 2681: no IPv4 (lines 2655-2656) and no IPv6 (lines 2669-2670; CONFIG_IPV6=y). Wake with no address leaves the screen-off filter installed. Code-proven hole; device impact unknown. | `gl_init.c:2593-2700` |
+| K4 | The only mismatch recovery after wake: if the chip reports infrastructure mode with a link state that differs from the driver's, `nicCmdEventGetBSSInfo` aborts the driver state machine with `DISCONNECT_REASON_CODE_RADIO_LOST`. A query timeout or a non-infrastructure reply falls through silently. | `nic/nic_cmd_event.c:1859-1890`, `wlan_oid.c:11015-11054` |
+| K5 | Host-interface suspend/resume are empty stubs. Chip core suspend/resume only toggles clock control. No host-sleep message is sent to the chip. | `os/linux/hif/ahb/ahb.c:2354-2378`, `conn_soc/common/linux/pri/wmt_dev.c:306-319` |
+| K6 | Driver wake locks: "WLAN AHB ISR" 20 ms after each interrupt (D46 changed 100 to 20 ms in v1.0.1), "WLAN TX THREAD" around transmit, "WLAN AP" (AP mode). No wake lock spans a scan, an association or the 4-way handshake. | `gl_kal.c:774-786`, `gl_kal.c:2956-3003`, `ahb.c:1884` |
+| K7 | No `enable_irq_wake`/`irq_set_wake` in the conn_soc driver; whether the Wi-Fi interrupt wakes a suspended system is unverified. | search of `conn_soc` |
 
-Android framework (shipped `framework/wifi-service.jar`, disassembled with the repo's pinned baksmali; smali kept out of the repo):
+Android framework (shipped `framework/wifi-service.jar`, disassembled with the repo's pinned baksmali):
 
 | # | Fact | Location (smali class, method) |
 |---|------|--------------------------------|
-| A1 | This ROM carries a backported newer `WifiConnectivityManager`. With the screen **on** it runs periodic scans (20 s, backing off to 160 s). With the screen **off** it runs no periodic scan at all: connected -> empty stub (`startConnectedPnoScan` is `return-void`; `ENABLE_CONNECTED_PNO_SCAN=false`); disconnected -> one request for a hardware "disconnected PNO scan" (`ENABLE_BACKGROUND_SCAN=false` is declared; support depends on the vendor HAL and is unverified). | `WifiConnectivityManager.startConnectivityScan(Z)`, `startConnectedPnoScan`, `startDisconnectedPnoScan` |
-| A2 | On every disconnect it clears the last-attempt record, arms a 20-minute watchdog, and re-evaluates A1. The watchdog, when it fires while disconnected, forces one single scan regardless of screen state; whether the alarm wakes a suspended device is unverified. | `handleConnectionStateChanged(I)`, `watchdogHandler()` |
-| A3 | Connection attempts are rate limited: at most 6 in any 240,000 ms window; further attempts are skipped. | `shouldSkipConnectionAttempt`, fields `MAX_CONNECTION_ATTEMPTS_RATE=6`, `MAX_CONNECTION_ATTEMPTS_TIME_INTERVAL_MS=240000` |
-| A4 | The only place the state machine marks a saved network's status is a lost IP configuration: it updates the status with reason 4 and disconnects. The store counts failures per reason and acts only at a threshold: reason 4 needs **5**. At threshold the network is **disabled in the daemon** (`disableNetworkNative`) and skipped for **5 minutes**; reasons 1, 6 and above disable permanently. | `WifiStateMachine.handleIpConfigurationLost`, `IpManagerCallback.onProvisioningFailure` (sends `CMD_IP_CONFIGURATION_LOST`), `WifiConfigManager.updateNetworkSelectionStatus`, `updateNetworkStatus`, `<clinit>` threshold/timeout arrays |
-| A5 | The supplicant is wpa_supplicant 2.6-devel-7.1.2 with nl80211 (`-Dnl80211`), default AP scanning; it carries temporary network disabling after connection failures (`TEMP-DISABLED`, `CONN_FAILED`). It runs its own reconnection scans only while the processor is awake. | ramdisk `init.mt6582.rc:762-771`, `/system/bin/wpa_supplicant` strings, `/system/etc/wifi/wpa_supplicant.conf` |
-| A6 | The v1.0.1 helper (`/system/etc/q5-wifi-reconnect.sh`) runs only when the supplicant starts, retries at most twice, and exits on connection. **No component re-prods a failed reconnect that happens later**, such as returning into range. | repo `build/q5-wifi-reconnect.sh`, `build/q5-wifi-address.rc` |
-| A7 | `wifi_sleep_policy=0` was only set at runtime on 2026-11-28 and is not baked into the shipped system image; the current value on the device is unverified. **Refuted by code as a cause:** this ROM's `WifiController` never switches Wi-Fi off on screen-off. On screen-off, if `shouldWifiStayAwake(pluggedType)` is false it only starts an idle timer (connected) or sends CMD_DEVICE_IDLE immediately (disconnected), which moves between internal states. No state calls `setWifiEnabled(false)`. The setting therefore does not explain the device leaving the network. Note for the builder: `shouldWifiStayAwake` returns true for policy 2, and for policy 1 only when on battery; the runtime value 0 is not an always-stay-awake value in this ROM. | `WifiController.shouldWifiStayAwake(I)`, `WifiController$DefaultState` screen-off branch, all `WifiController$*State` classes |
+| A1 | Backported `WifiConnectivityManager`. Screen on: periodic scans (20 s, backing off to 160 s). Screen off and connected: empty stub (`ENABLE_CONNECTED_PNO_SCAN=false`). Screen off and disconnected: one hardware "disconnected PNO" request (`startDisconnectedPnoScan`); `ENABLE_BACKGROUND_SCAN` is declared false but is not consulted there. | `WifiConnectivityManager.startConnectivityScan(Z)`, `startConnectedPnoScan`, `startDisconnectedPnoScan` |
+| A2 | On every disconnect it clears the last-attempt record, arms a 20-minute watchdog and re-evaluates A1. The watchdog forces one single scan regardless of screen state; the device shows it firing while asleep. | `handleConnectionStateChanged(I)`, `watchdogHandler()` |
+| A3 | At most 6 connection attempts in any 240,000 ms window; further attempts are skipped. | `shouldSkipConnectionAttempt` |
+| A4 | A lost IP configuration counts against the saved network; at 5 such losses the network is disabled in the daemon for 5 minutes. Other reasons: see the threshold and timeout arrays. | `WifiStateMachine.handleIpConfigurationLost`, `WifiConfigManager.updateNetworkSelectionStatus`, `updateNetworkStatus`, `<clinit>` |
+| A5 | wpa_supplicant 2.6-devel-7.1.2 with nl80211; temporary network disabling after connection failures is present. | ramdisk `init.mt6582.rc:762-771`, `/system/bin/wpa_supplicant` |
+| A6 | The v1.0.1 helper runs only at daemon start, retries at most twice, and exits on connection. | repo `build/q5-wifi-reconnect.sh`, `build/q5-wifi-address.rc` |
+| A7 | This ROM's `WifiController` never switches Wi-Fi off at screen-off; the sleep policy only starts an idle timer or moves between internal states. `shouldWifiStayAwake` returns true for policy 2, and for policy 1 only when on battery; value 0 is not an always-stay-awake value here. | `WifiController.shouldWifiStayAwake(I)`, `WifiController$DefaultState` |
+| A8 | The framework disables the daemon's own network selection at every daemon start (`STA_AUTOCONNECT 0`) and sets the scan interval to 15 s; the framework's chooser must nominate every connection. | `dumpsys wifi` native command history, 12-14 17:15:50 |
+| A9 | Selecting a network with "disable others" writes the older per-network flag and disables the network in the daemon; the only other writer of that flag (`WifiConfigManager.updateStatus`) never clears a disabled value. | `WifiConfigStore` (flag writes), `WifiConfigManager.updateStatus`, `WifiConfiguration.toString` (`"- DSBLE "` when the flag is DISABLED) |
 
-## Candidate mechanisms (to confirm or refute with the device evidence)
+## Tooling
 
-| M | Mechanism | Consistent with | What would confirm it |
-|---|-----------|------------------|------------------------|
-| M1 | With the screen off the framework never scans (A1); the hardware background scan is unsupported or fails; deep sleep stops the daemon's own scans (A5). Device cannot rejoin until the screen is touched, and if it is not touched it stays off. | Out-of-range then return; absent at 21:30 | Q5 stays absent all night; `dumpsys wifi` WifiConnectivityManager log shows no periodic scans with screen off, PNO failure lines |
-| M2 | The legacy association stall (seen on v1.0.0) recurs on reconnect attempts; nothing re-prods it (A6); attempts are then rate limited (A3) or the network lands in the 5-minute disable (A4). | Owner history of manual reconnects | `logcat` wpa_supplicant association/auth timeouts around 18:00-21:00, "Too many connection attempts", "disable counter ... IP configuration lost" |
-| M3 | Screen-off association attempt is interrupted by suspend because no wake lock spans it (K6), producing handshake timeouts that feed M2. | Stalls more frequent since v1.0.1 | Stall only when screen off; uptime-to-realtime gap during a failed attempt |
-| M4 | Resume filter hole (K3) or silent mismatch path (K4) leaves driver or chip in a stale state after a long sleep. | Failure after long idle | `dmesg`: "wlanLateResume", "ip is not avaliable", "driver[..] & FW[..] status didn't sync" |
-| M5 | Wi-Fi is being switched off at screen-off by the sleep policy. | Vanished from router while idle | **Refuted by code (A7):** no screen-off path disables Wi-Fi. Only a non-zero `wifi_sleep_policy` plus an unexpected behaviour would reopen it. |
-
-## Evidence to collect (root ADB, read-only; snapshot does not read credentials)
-
-`~/projects/diagnostics/snap.sh` captures: identity and MAC; `wifi_sleep_policy` and related settings;
-`wpa_cli status/list_networks`; full and Wi-Fi-filtered `logcat`; `dmesg`; `dumpsys wifi` (includes the
-WifiConnectivityManager and WifiConfigManager ring logs), `dumpsys connectivity`, `dumpsys power`,
-`dumpsys batterystats` (history includes screen on/off and Wi-Fi on/off with timestamps for the evening).
-
-Constraints: capture **before** any reboot and before unplugging (batterystats history does not survive
-a reboot and is reset when a full battery is unplugged).
-
-## What this brief deliberately does not do
-
-No fix is specified yet. A robust fix must not depend on which of M1 to M5 is active: a bounded,
-battery-aware reconnect watchdog that covers the screen-off and post-resume cases (rather than only
-supplicant start), plus the code-proven K3 filter-clear hole, are the likely shape; that decision is Bob's
-once the snapshot rules mechanisms in or out. Touch/Home/speaker/FM/USB/codec paths (D1 to D46) are
-preserve-list and must not be modified.
+- `~/projects/diagnostics/snap.sh [label]`: read-only root-ADB snapshot (reads no credential files).
+- `~/projects/diagnostics/watch-q5.sh`: USB ADB arrival watcher; `watch-q5-net.sh`: router presence
+  watcher with a wireless-ADB attempt. Snapshot: `~/projects/diagnostics/2026-12-15/morning-072109/`.
+- Static reading aids: device-firmware skill `scripts/smali_method.py`, `scripts/ramdisk_extract.py`.
