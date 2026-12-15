@@ -1,0 +1,54 @@
+{
+  "milestone": "m7",
+  "release": "1.0.4",
+  "validated_on": "2026-12-15",
+  "device": "Q5 Gen 7 (Q5 Mint), MT6582, Android 7.1.2",
+  "install": {
+    "method": "TWRP 3.6.0_9-0 recovery, data-preserving upgrade from v1.0.1 using the release installer",
+    "images": {
+      "boot.img": {"sha256": "96e0418ea791b9a06a18bb35843c802285f284fa9f0b0beb29327d1c01a95694", "change": "none; byte-identical to the partition already on the device (published v1.0.3 boot)"},
+      "logo.bin": {"sha256": "8dfee5d07788fdcd019d4c9963b05f6f54de0e251d2909a01b612a771eb4ac02", "change": "none; byte-identical to the partition already on the device"},
+      "system.img": {"sha256": "b96b2a6e0c0e650d8ac92979b2c57022fcaff6b1babf2b86badd0acd56fe2725", "bytes": 761761792, "change": "delta on the official v1.0.1 image plus the m5 T2 SettingsProvider already on the device"}
+    },
+    "installer_result": "all three readbacks verified; package record and adopted-storage keys unchanged at install time",
+    "duration_seconds": 187
+  },
+  "image_equivalence": {
+    "official_v1.0.1_base_vs_delta": "2136 paths identical; 5 differ (two version-stamp files, two new files, the SettingsProvider already present on the device)",
+    "device_partition_vs_delta": "2135 paths identical including timestamps; 6 paths listed (the two new files, two version-stamp files, and the SettingsProvider entry whose content is identical); independently reproduced by the validator"
+  },
+  "post_install": {
+    "boot_completed_seconds": 50,
+    "release_marker": "1.0.4",
+    "helper_service": "running after start",
+    "installed_files": ["/system/etc/q5-wifi-rejoin.sh", "/system/etc/init/q5-wifi-rejoin.rc"],
+    "third_party_apps": 5,
+    "system_apps": 81,
+    "adopted_storage": "present",
+    "crashes_since_boot": 0,
+    "wifi_after_boot": "connected to the home network by the start-up recovery path"
+  },
+  "on_device_tests": [
+    {
+      "name": "daemon-side disabled home network, helper active (run 1)",
+      "setup": "second saved network selected in the daemon while out of range (network blocks could not be fully configured through the shell, so the block was incomplete)",
+      "result": "rejoined the home network without any tap or command within 60 s; helper log shows one re-enable and one reconnect order"
+    },
+    {
+      "name": "daemon-side disabled home network, helper stopped (control)",
+      "setup": "home network disabled directly in the Wi-Fi daemon; helper stopped and inhibited",
+      "result": "the device reconnected within seconds WITHOUT the helper: the framework's own network chooser issued a connect for the home network (CMD_AUTO_CONNECT)",
+      "interpretation": "not a reproduction of the failure: shortly after a player restart the chooser receives scan results and can recover on its own. The control therefore does not isolate the helper's contribution in this state."
+    }
+  ],
+  "not_yet_verified": [
+    "the exact last-night state: the framework itself switched the home network off after joining a second network. It cannot be created at home without a second network of the owner in range. Plan: phone hotspot test, or the next visit to the second network's location",
+    "recovery after the network chooser stops receiving scan results (occurs later in the player's uptime, typically after the router restarts)",
+    "48-hour soak: battery, stability, absence of reconnect storms"
+  ],
+  "known_limits": [
+    "a saved network name that is the beginning of a longer visible network name can be taken as in range; the consequence is a bounded extra reconnect order",
+    "the in-image release marker still names the earlier kernel profile (D43-R4); cosmetic"
+  ],
+  "rollback": "reflash the previous system partition image with the same installer in upgrade mode, or restore the raw partition copy taken before the install"
+}
