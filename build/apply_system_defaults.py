@@ -140,8 +140,90 @@ def main():
         put(rild, '/etc/init/rild.rc')
         for name, remote in [('q5-wifi-address.sh', '/etc/q5-wifi-address.sh'),
                              ('q5-wifi-reconnect.sh', '/etc/q5-wifi-reconnect.sh'),
-                             ('q5-wifi-address.rc', '/etc/init/q5-wifi-address.rc')]:
+                             ('q5-wifi-address.rc', '/etc/init/q5-wifi-address.rc'),
+                             ('q5-wifi-rejoin.sh', '/etc/q5-wifi-rejoin.sh'),
+                             ('q5-wifi-rejoin.rc', '/etc/init/q5-wifi-rejoin.rc')]:
             put(Path(__file__).resolve().parent / name, remote)
+        # m7 static gates (bob-m7-wifi-reconnect-spec.md §5.1): any failure aborts.
+        m7_sources = {'/etc/q5-wifi-rejoin.sh': 'q5-wifi-rejoin.sh',
+                      '/etc/init/q5-wifi-rejoin.rc': 'q5-wifi-rejoin.rc'}
+        # Gate 1: re-extract both artifacts and compare against the build/ sources, and
+        # assert the manifest `changes` keys (the manifest JSON serializes this dict).
+        for remote, name in m7_sources.items():
+            source = Path(__file__).resolve().parent / name
+            readback = tmp / ('m7-' + name)
+            extract(remote, readback)
+            assert sha(readback) == sha(source), f'm7 gate 1: re-extract sha mismatch for {remote}'
+            readback.unlink()
+            assert changes.get(remote) == sha(source), f'm7 gate 1: manifest sha mismatch for {remote}'
+        script_source = Path(__file__).resolve().parent / 'q5-wifi-rejoin.sh'
+        script_text = script_source.read_text()
+        rc_text = (Path(__file__).resolve().parent / 'q5-wifi-rejoin.rc').read_text()
+        # Gate 2: host syntax check plus device-shell compatibility lint. Negative
+        # greps run on comment-stripped text: the spec-mandated contract header itself
+        # names the forbidden constructs ("never issues ...", "Pure shell: awk is not
+        # a dependency"), which the verbatim §4.1 artifact must keep.
+        subprocess.run(['bash', '-n', str(script_source)], check=True)
+        body = '\n'.join(line for line in script_text.splitlines()
+                         if not line.lstrip().startswith('#'))
+        for pattern in (r'\bawk\b', r'\bsed\b', r'\[\[', r'\blocal\b', r'\blet\b', '<<<',
+                        r'[A-Za-z_][A-Za-z0-9_]*\+?=\(', r'\$\{[A-Za-z_][A-Za-z0-9_]*\['):
+            assert not re.search(pattern, body, re.I), f'm7 gate 2: forbidden construct {pattern!r}'
+        for needle in ('set -eu', 'q5-wifi-rejoin.off', '# Q5 Wi-Fi rejoin helper (m7 / v1.0.4)'):
+            assert needle in script_text, f'm7 gate 2: required marker {needle!r} missing'
+        # Gate 3: forbidden-command lint (V1).
+        for pattern in ('save_config', 'select_network', 'remove_network', 'disable_network',
+                        'set_network', 'sta_autoconnect', 'SET STA_AUTOCONNECT', r'wpa_cli.*\bsave\b'):
+            assert not re.search(pattern, body, re.I), f'm7 gate 3: forbidden supplicant command {pattern!r}'
+        for needle in ('enable_network', 'reconnect'):
+            assert needle in body, f'm7 gate 3: required order {needle!r} missing'
+        # Gate 4: the six bounds constants, each present exactly once.
+        for constant in ('tick=20', 'min_gap=60', 'win=240', 'win_max=3',
+                         'backoff=600', 'defer=75'):
+            assert script_text.count(constant) == 1, f'm7 gate 4: {constant!r} not present exactly once'
+        # Gate 5: init-file lint.
+        assert rc_text.count('service q5-wifi-rejoin ') == 1, 'm7 gate 5: service line'
+        assert rc_text.count('oneshot') == 1, 'm7 gate 5: oneshot'
+        for trigger in ('on property:init.svc.p2p_supplicant=running',
+                        'on property:init.svc.wpa_supplicant=running',
+                        'on property:init.svc.p2p_supplicant=stopped',
+                        'on property:init.svc.wpa_supplicant=stopped'):
+            assert rc_text.count(trigger) == 1, f'm7 gate 5: trigger {trigger!r}'
+        assert not re.search(r'\brestart\b', rc_text, re.I), 'm7 gate 5: restart directive'
+        # Gate 6: scope gate — the release `changes` map must stay inside the
+        # m6-established set (enumerated; the two dynamic m6 families are permission
+        # pruning and the pinned FM/recorder native libs) plus the two m7 paths.
+        m6_established = {
+            '/app/Jelly', '/app/HTMLViewer', '/app/OpenCamera', '/priv-app/XposedInstaller',
+            '/app/webview/webview.apk', '/framework/framework-res.apk',
+            '/media/bootanimation.zip', '/framework/services.jar',
+            '/framework/org.cyanogenmod.platform.jar',
+            '/priv-app/CMParts/CMParts.apk', '/priv-app/CMSettingsProvider/CMSettingsProvider.apk',
+            '/priv-app/Lawnchair/Lawnchair.apk', '/etc/init/rild.rc',
+            '/etc/q5-wifi-address.sh', '/etc/q5-wifi-reconnect.sh', '/etc/init/q5-wifi-address.rc',
+            '/priv-app/SettingsProvider/SettingsProvider.apk',
+            '/lib/libMtkOmxVdec.so', '/lib/libstagefright.so', '/lib/libmhalImageCodec.so',
+            '/lib/libmmprofile.so', '/lib/libq5.so', '/lib/libvcodec_utility.so', '/lib/libq5omx.so',
+            '/etc/media_codecs.xml', '/etc/init/mediacodec.rc',
+            '/etc/seccomp_policy/mediacodec-seccomp.policy', '/etc/q5-codec-limits.sh',
+            '/app/Q5PlexSignIn/Q5PlexSignIn.apk',
+            '/priv-app/Q5FMRadio/Q5FMRadio.apk', '/priv-app/Q5AudioRecorder/Q5AudioRecorder.apk',
+            '/priv-app/Q5FMRadio/lib/arm/libq5mintfmjni.so',
+            '/priv-app/Q5FMRadio/lib/arm/libfmcust.so',
+            '/priv-app/Q5FMRadio/lib/arm/libfmmt6627.so',
+            '/build.prop', '/etc/q5-release.json',
+        }
+        stray = sorted(path for path in changes
+                       if path not in m6_established
+                       and not (path.startswith('/etc/permissions/') and path.endswith('.xml'))
+                       and not path.startswith('/priv-app/Q5FMRadio/lib/arm/')
+                       and not path.startswith('/priv-app/Q5AudioRecorder/lib/arm/'))
+        assert not stray, f'm7 gate 6: path outside the m6-established set: {stray}'
+        assert set(m7_sources) <= set(changes), \
+            f'm7 gate 6: m7 paths missing: {sorted(set(m7_sources) - set(changes))}'
+        # Gate 7: manifest identity — put() records both shas in `changes`, which the
+        # final manifest JSON serializes verbatim (asserted by gate 1). Package step
+        # (build/90_package.sh) is unchanged.
         # ARSC guard (§5.4): branding ran on the T1-patched donor, not an unpatched one.
         res_guard = tmp / 'guard-framework-res.apk'
         extract('/framework/framework-res.apk', res_guard)
