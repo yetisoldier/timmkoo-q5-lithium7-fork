@@ -213,8 +213,9 @@ def main():
             '/priv-app/Q5FMRadio/lib/arm/libfmmt6627.so',
             '/build.prop', '/etc/q5-release.json',
         }
+        allowed = m6_established | set(m7_sources)
         stray = sorted(path for path in changes
-                       if path not in m6_established
+                       if path not in allowed
                        and not (path.startswith('/etc/permissions/') and path.endswith('.xml'))
                        and not path.startswith('/priv-app/Q5FMRadio/lib/arm/')
                        and not path.startswith('/priv-app/Q5AudioRecorder/lib/arm/'))
