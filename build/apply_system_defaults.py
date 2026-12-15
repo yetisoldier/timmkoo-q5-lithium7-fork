@@ -189,7 +189,7 @@ def run_m7_gates(editor):
         '/etc/media_codecs.xml', '/etc/init/mediacodec.rc',
         '/etc/seccomp_policy/mediacodec-seccomp.policy', '/etc/q5-codec-limits.sh',
         '/app/Q5PlexSignIn/Q5PlexSignIn.apk',
-        '/priv-app/Q5FMRadio/Q5FMRadio.apk', '/priv-app/Q5AudioRecorder/Q5AudioRecorder.apk',
+        '/priv-app/Q5FMRadio/Q5FMRadio.apk', '/app/Q5AudioRecorder/Q5AudioRecorder.apk',
         '/priv-app/Q5FMRadio/lib/arm/libq5mintfmjni.so',
         '/priv-app/Q5FMRadio/lib/arm/libfmcust.so',
         '/priv-app/Q5FMRadio/lib/arm/libfmmt6627.so',
@@ -200,7 +200,7 @@ def run_m7_gates(editor):
                    if path not in allowed
                    and not (path.startswith('/etc/permissions/') and path.endswith('.xml'))
                    and not path.startswith('/priv-app/Q5FMRadio/lib/arm/')
-                   and not path.startswith('/priv-app/Q5AudioRecorder/lib/arm/'))
+                   and not path.startswith('/app/Q5AudioRecorder/lib/arm/'))
     assert not stray, f'm7 gate 6: path outside the m6-established set: {stray}'
     assert set(m7_sources) <= editor.changes.keys(), \
         f'm7 gate 6: m7 paths missing: {sorted(set(m7_sources) - set(editor.changes))}'
