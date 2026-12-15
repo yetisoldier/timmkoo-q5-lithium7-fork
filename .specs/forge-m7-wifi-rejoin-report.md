@@ -667,3 +667,132 @@ found, minimally repaired with byte-pinning + warning, controls recorded;
 note for Hera/Bob: the boot's ccci auto-start is the published-stock state
 inherited from v1.0.3 — unchanged by v1.0.4, decision open (§10.6); the
 installer and adb were never run.
+
+## 11. Continuation — Karen's gate-6 defect (Medium) fixed + regression test
+
+### 11.1 The defect and the fix
+
+Karen's m7 validation report §3 (Medium, latent, full-build route only): gate 6's
+`m6_established` allowlist carried the recorder APK at
+`/priv-app/Q5AudioRecorder/Q5AudioRecorder.apk` and the native-lib exemption
+prefix `/priv-app/Q5AudioRecorder/lib/arm/`, while the builder installs the
+recorder at `/app/Q5AudioRecorder/Q5AudioRecorder.apk` with its libs under
+`/app/Q5AudioRecorder/lib/arm/` (the `put()` tuple) and the official v1.0.1
+release record (`out/release-v1.0.1/bundle/system-build.json`) lists exactly
+those `/app` paths — a gate-6 replay against the official changes map aborted
+with eight stray paths, so every future §5.2 nine-input full build would stop
+at gate 6 (fail-closed; no bad image possible; the v1.0.4 delta route was
+never affected).
+
+Fix (commit `ceace25`, branch `m7-wifi-rejoin`): the two allowlist entries in
+`build/apply_system_defaults.py` (`git diff b92c3ff..ceace25 -- build/` is
+exactly these two lines):
+
+- line 192: `'/priv-app/Q5FMRadio/Q5FMRadio.apk', '/priv-app/Q5AudioRecorder/Q5AudioRecorder.apk',`
+  → `'/priv-app/Q5FMRadio/Q5FMRadio.apk', '/app/Q5AudioRecorder/Q5AudioRecorder.apk',`
+  (the FM radio stays at `/priv-app/…` — it really is installed there);
+- line 203: the lib exemption prefix `/priv-app/Q5AudioRecorder/lib/arm/`
+  → `/app/Q5AudioRecorder/lib/arm/`.
+
+Nothing else changed: no other gate, path, behaviour, the two m7 paths, or the
+rest of the m6-established set; the allowlist stays closed to everything
+outside itself. `out/`, the installer and the device were untouched; nothing
+pushed. Verified against the pinned record before relying on it: file sha256
+`ec8e32b252b15b006c50eb1547ea95ed02aacf3bce7a75ede66a328ed607c9a7`,
+`output_sha256` `ffaad0d2…` — its 39-entry `changes` map is now fully covered
+by the corrected set (8 recorder paths + 1 FM lib via the existing
+`/priv-app/Q5FMRadio/lib/arm/` prefix + the enumerated remainder).
+
+### 11.2 Regression test — `tests/test_gate6_replay.py`
+
+New standalone suite in the repo's established test style (plain asserts;
+same harness conventions as `tests/test_delta_wifi_rejoin.py`; needs
+mke2fs/debugfs only). It builds a tiny ext4 image, performs the two REAL m7
+`put()`s, overlays the release `changes` map, and calls the REAL
+`run_m7_gates` from `build/apply_system_defaults.py` — not a copy:
+
+1. official-record replay: loads `out/release-v1.0.1/bundle/system-build.json`
+   only after asserting the pinned file sha256 + `output_sha256` +
+   release_version 1.0.1, replays gate 6 against its real 39-entry changes map
+   + the two m7 paths → gates pass (record → literal-pin consistency asserted:
+   path set and recorder digests must match the literals in the test);
+2. literal-pin fixture replay: the same path set pinned as literals (real
+   recorder digests, synthetic elsewhere) → the suite runs identically on
+   machines without `out/` (verified in a bundle-less scratch variant);
+3. negative: one stray path (`/system/app/Evil/Evil.apk`) on the honest map
+   (fixture AND, when present, official) → gate 6 aborts naming exactly that
+   one stray;
+4. negative: the obsolete spellings
+   `/priv-app/Q5AudioRecorder/Q5AudioRecorder.apk` +
+   `/priv-app/Q5AudioRecorder/lib/arm/liblame.so` → gate 6 rejects both (the
+   fix did not widen the gate to both spellings).
+
+### 11.3 Prove-red (scratch copy; real tree never broken)
+
+The test was run against the OLD (HEAD/b92c3ff) builder in a scratch tree
+(`~/.hermes/cache/scratch/opencode/forge-m7/prove-red-m7gate6/`; full `build/`
+copy, `apply_system_defaults.py` restored from `git show HEAD`), then re-run
+after applying exactly the two-line correction to the scratch copy:
+
+```
+$ env -u PYTHONPATH python3 .../prove-red-m7gate6/tests/test_gate6_replay.py
+1/3 official v1.0.1 release record + literal-pin fixture: gate 6 accepts the
+39-record change set + the m7 paths ...
+AssertionError: m7 gate 6: path outside the m6-established set:
+['/app/Q5AudioRecorder/Q5AudioRecorder.apk', '/app/Q5AudioRecorder/lib/arm/liblame.so',
+ '/app/Q5AudioRecorder/lib/arm/liblamejni.so', '/app/Q5AudioRecorder/lib/arm/libogg.so',
+ '/app/Q5AudioRecorder/lib/arm/libopus.so', '/app/Q5AudioRecorder/lib/arm/libopusjni.so',
+ '/app/Q5AudioRecorder/lib/arm/libvorbis.so', '/app/Q5AudioRecorder/lib/arm/libvorbisjni.so']
+(exit 1)   # RED on the old lines: exactly Karen's eight strays, via the real run_m7_gates
+
+# after the same two-line fix in the scratch copy → GREEN (3/3 PASS, exit 0)
+```
+
+### 11.4 Test run (real tree, exact commands and output)
+
+```
+$ env -u PYTHONPATH python3 tests/test_gate6_replay.py
+1/3 official v1.0.1 release record + literal-pin fixture: gate 6 accepts the 39-record change set + the m7 paths ... official v1.0.1 record replayed: OK; PASS
+2/3 stray path outside the allowlist still rejected (fixture + official record bases) ... PASS
+3/3 obsolete /priv-app/Q5AudioRecorder/... locations rejected (allowlist stays closed) ... PASS
+PASS: gate 6 (m7 scope gate) replays the official v1.0.1 release record cleanly, rejects strays,
+and stays closed to the old /priv-app recorder mis-locations
+(exit 0)
+
+$ env -u PYTHONPATH python3 tests/test_delta_wifi_rejoin.py
+1/7 input-sha-mismatch abort + wrong-base abort ... PASS
+2/7 tampered result fails real gate 1 ... PASS
+3/7 allowed-difference policy (extra/change/removal/shrink/lost+found/Replaced APK) ... PASS
+4/7 release-stamp code path + duplicate/missing-key aborts ... PASS
+5/7 put() golden debugfs command sequence ... PASS
+6/7 path_extents parsing (single-block/range/journal/legacy-indirect) ... PASS
+7/7 T2 SettingsProvider pin (m5 carry-over): aborts + pinned file verifies ...
+[84] SettingsProvider pin verified: sha256 c6fc0cc472bba80ce06752fb22bab060d487a3ff1d4f0adf15a76d0c3ece6bab
+PASS
+PASS: delta-script aborts (input pin, wrong base, tampered image/gates, T2 SettingsProvider pin),
+allowed-difference policy, builder release-stamp code path, builder put() golden sequence, extent parsing
+(exit 0)
+
+$ env -u PYTHONPATH python3 tests/test_wifi_rejoin.py
+PASS: rejoin §3.2 order, fail-closed drift/parse/enterprise/WPS/out-of-range, bounds 1/60 s + 3/240 s +
+600 s back-off, [TEMP-DISABLED] and framework gates, empty-cache/hidden eligibility, kill switch,
+quiet while connected, init file shape, count-only logging
+(exit 0)
+```
+
+Commit `ceace25` on `m7-wifi-rejoin` (diff = exactly the two allowlist lines +
+the new test; not pushed). Gate 6 now accepts the official v1.0.1 changes map:
+the §5.2 nine-input full-build route is unblocked; the previously shipped
+v1.0.4 delta artifacts and all earlier gates are byte-for-byte unchanged.
+
+### Short summary (reply body)
+
+Two lines in `build/apply_system_defaults.py` (allowlist entry + lib exemption
+prefix, `/priv-app` → `/app` for the recorder), one new regression suite
+`tests/test_gate6_replay.py` replaying the real `run_m7_gates` against the
+integrity-pinned official v1.0.1 record (39-path literal so machines without
+`out/` still pass it). Prove-red: on the old lines the replay aborts with
+exactly Karen's eight `/app/Q5AudioRecorder/…` strays; the same scratch goes
+green after the two-line fix. All three suites green (exact output in §11.4).
+Committed `ceace25` on `m7-wifi-rejoin`; nothing pushed, no device/image/installer
+contact, no other path or gate touched.
