@@ -4,10 +4,20 @@
 Hera's route for this release, same idea as the kernel-delta scripts
 (build/82_kernel_delta_power_audio.sh, build/83_kernel_delta_stable_mac.sh):
 the §5.2 full nine-input build cannot run on this machine, so start from the
-official v1.0.1 released system image (byte-for-byte the image installed on the
-device; pinned by the adjacent system-build.json and manifest.json) and add
-ONLY the two m7 artifacts plus exactly the --release-version 1.0.4 release
-stamps the full builder would write.
+official v1.0.1 released system image (byte-for-byte the pinned bundle's
+system-build.json and manifest.json) and add ONLY:
+
+  the two m7 artifacts plus exactly the --release-version 1.0.4 release
+  stamps the full builder would write.
+ And ONE more deliberate difference the
+device itself established: the device's system partition carries the m5
+T2-patched /priv-app/SettingsProvider/SettingsProvider.apk
+(def_wifi_sleep_policy=0; the T2 output sha of .specs/karen-m5-report.md),
+installed after the official v1.0.1 image was flashed and running on the
+device for weeks. The delta re-installs exactly that pinned APK via the
+builder's own --settingsprovider code path (put(): label + sha readback,
+owner/mode re-set to the replaced file's values) — a v1.0.4 without it would
+silently revert the m5 sleep-policy fix on the device.
 
 Everything that writes files, labels them, gates the release or writes the
 manifest is REUSED verbatim from build/apply_system_defaults.py (ImageEditor,
@@ -20,10 +30,12 @@ flashes a device, never runs adb, never modifies the input image.
 The build ends with a complete input-vs-output comparison (every path present
 in either image, with type/size/mode/uid/gid and a content sha256 for regular
 files, plus a byte-level block classification) — the evidence that nothing
-changed beyond the delta. The build aborts unless the only differences are the
-two m7 files, the release-stamped metadata files the builder updates, and
-file-system bookkeeping (superblock, free-space counters, bitmaps, inode
-tables, journal, lost+found).
+changed beyond the delta. The build aborts unless the only differences are
+the two m7 files, the T2 SettingsProvider replacement (same path, content
+swapped to the pinned m5 APK; same mode/owner as the file it replaces), the
+release-stamped metadata files the builder updates, and file-system
+bookkeeping (superblock, free-space counters, bitmaps, inode tables, journal,
+resize inode, lost+found).
 """
 import argparse
 import hashlib
@@ -40,22 +52,37 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apply_system_defaults import (
     HAL, WIFI_FW, M7_INSTALL, RELEASE_STAMPED_PATHS, ImageEditor,
     extract_pinned_firmware, run_m7_gates, write_release_stamps,
-    assert_voice_capable_off, fsck_repair_and_verify, write_manifest, sha)
+    assert_voice_capable_off, fsck_repair_and_verify, write_manifest,
+    read_named_values, sha)
 
 RELEASE_VERSION = '1.0.4'
 BASE_RELEASE_VERSION = '1.0.1'
 
+# The device's one deliberate difference against the official v1.0.1 image:
+# the m5 T2-patched SettingsProvider, extracted from the device partition and
+# pinned (out/m5-settingsprovider/, sha recorded as the m5 T2 output in
+# .specs/karen-m5-report.md). The delta must install EXACTLY this file, so the
+# pinned sha is asserted on its input before anything touches the base image.
+SETTINGS_PROVIDER_REMOTE = '/priv-app/SettingsProvider/SettingsProvider.apk'
+SETTINGS_PROVIDER_SHA = 'c6fc0cc472bba80ce06752fb22bab060d487a3ff1d4f0adf15a76d0c3ece6bab'
+SETTINGS_PROVIDER_LOCAL = (Path(__file__).resolve().parents[1]
+                           / 'out/m5-settingsprovider/SettingsProvider-t2.apk')
+
 # The allowed non-bookkeeping difference set, derived from the builder's own
 # single-source-of-truth constants (never re-enumerated here):
-#  - the two m7 artifacts (ADDED by this delta), and
+#  - the two m7 artifacts (ADDED by this delta),
+#  - the T2 SettingsProvider replacement (REPLACED by this delta; the builder
+#    records it under the same /priv-app path its --settingsprovider run does),
 #  - exactly the release-metadata files the full builder stamps for
 #    --release-version (RELEASE_STAMPED_PATHS).
 ADDED_M7_PATHS = tuple(remote for _, remote in M7_INSTALL)
-ALLOWED_CHANGED = frozenset(ADDED_M7_PATHS) | frozenset(RELEASE_STAMPED_PATHS)
-# Parent directories of the added files (their directory entries are the
-# mechanism by which the two new files exist at all, so their data blocks may
-# grow; nothing else about them may change).
-PARENT_DIRS = frozenset(str(Path(path).parent) for path in ADDED_M7_PATHS)
+ALLOWED_CHANGED = (frozenset(ADDED_M7_PATHS) | frozenset(RELEASE_STAMPED_PATHS)
+                   | frozenset({SETTINGS_PROVIDER_REMOTE}))
+# Parent directories of the added/replaced files (their directory entries are
+# the mechanism by which a new file exists and a replacement rewrites its
+# entry, so their data blocks may change; nothing else about them may change).
+PARENT_DIRS = frozenset(str(Path(path).parent)
+                        for path in ADDED_M7_PATHS + (SETTINGS_PROVIDER_REMOTE,))
 # File-system bookkeeping that may appear as a real path (subtree allowed).
 LOST_FOUND = '/lost+found'
 
@@ -132,6 +159,45 @@ def path_exists(image, path) -> bool:
     return 'File not found' not in (result.stdout + result.stderr)
 
 
+def assert_settings_provider_pin(apk: Path) -> None:
+    """The builder's --settingsprovider donor pre-checks, before the delta
+    touches anything: the APK must be EXACTLY the pinned m5 T2 output (the
+    file the device has run since m5), must read def_wifi_sleep_policy=0
+    through the builder's own ARSC reader, and must exist. Any mismatch is an
+    abort: a wrong APK would silently change what the device runs."""
+    assert apk.is_file(), f'SettingsProvider pin missing: {apk}'
+    got = sha(apk)
+    assert got == SETTINGS_PROVIDER_SHA, \
+        (f'ABORT: SettingsProvider pin mismatch: got {got}, expected '
+         f'{SETTINGS_PROVIDER_SHA} ({apk})')
+    hits = read_named_values(apk, 'def_wifi_sleep_policy')
+    assert hits, 'SettingsProvider donor must define def_wifi_sleep_policy'
+    assert all(hit['type_name'] == 'integer' and hit['dtype'] == 0x10
+               and hit['value'] == 0 for hit in hits), \
+        'SettingsProvider donor must already read def_wifi_sleep_policy=0 ' \
+        '(run the T2 arsc patch first, spec §5.2)'
+    print(f'[84] SettingsProvider pin verified: sha256 {got}')
+
+
+def ls_entry(match) -> Entry:
+    """Entry from the LS_LINE named groups (shared by tree walk and lookups)."""
+    return Entry(int(match['inode']), match['mode'],
+                 int(match['uid']), int(match['gid']),
+                 int(match['size']), int(match['nlink']),
+                 match['mtime'])
+
+
+def directory_entry(image, remote) -> Optional[Entry]:
+    """One path's entry from a per-directory `debugfs ls -l` (read-only), or
+    None when the path does not exist."""
+    directory, _, name = remote.rpartition('/')
+    for line in readonly_debug(image, f'ls -l "{directory}"').stdout.splitlines():
+        match = LS_LINE.match(line)
+        if match and match.group('name') == name:
+            return ls_entry(match)
+    return None
+
+
 def walk_tree(image) -> Dict[str, Entry]:
     """Complete path inventory of an image: every path with type/size/mode/
     uid/gid, from per-directory `debugfs ls -l` walks (read-only)."""
@@ -150,10 +216,7 @@ def walk_tree(image) -> Dict[str, Entry]:
                 continue
             assert '/' not in name, f'ls -l returned a name with a slash: {name!r}'
             path = directory.rstrip('/') + '/' + name
-            entries[path] = Entry(int(match['inode']), match['mode'],
-                                  int(match['uid']), int(match['gid']),
-                                  int(match['size']), int(match['nlink']),
-                                  match['mtime'])
+            entries[path] = ls_entry(match)
             if entries[path].type == 'dir':
                 pending.append(path)
     return entries
@@ -216,10 +279,12 @@ def evaluate_entries(input_entries, output_entries):
     """Path-level policy check. Returns (violations, bookkeeping_paths).
 
     Allowed: the two m7 files (added; everything else about them must be the
-    builder's artifacts), the release-stamped metadata (content rewritten,
-    metadata layout identical), the parent directories of the added files
-    (may only grow — the directory entries for the new files), and the
-    lost+found subtree (bookkeeping). Everything else must be byte- and
+    builder's artifacts), the T2 SettingsProvider replacement (content
+    rewritten to the pinned m5 APK on the path it replaces, metadata layout
+    unchanged), the release-stamped metadata (content rewritten, metadata
+    layout identical), the parent directories of the added/replaced files
+    (may only grow — the directory entries for the new/rewritten files), and
+    the lost+found subtree (bookkeeping). Everything else must be byte- and
     metadata-identical.
     """
     violations = []
@@ -263,10 +328,10 @@ def evaluate_entries(input_entries, output_entries):
         if path in ALLOWED_CHANGED:
             # Rewritten by design: content must change, metadata layout must not.
             if before.type == 'file' and before.sha256 == after.sha256:
-                violations.append(f'release metadata was left unchanged: {path}')
+                violations.append(f'allowed-changed path was left unchanged: {path}')
             violations.extend(layout_violations(path, before, after))
         elif path in PARENT_DIRS:
-            # Directory entries for the two new files: only growth is allowed.
+            # Directory entries for the new/rewritten files: only growth allowed.
             if after.type != 'dir' or after.size < before.size:
                 violations.append(f'parent directory of an added file shrank: {path}')
             violations.extend(layout_violations(path, before, after))
@@ -437,12 +502,16 @@ def main():
         p.add_argument('--' + arg, required=True, type=Path)
     p.add_argument('--bundle', type=Path,
                    help='v1.0.1 release bundle dir (default: the input image directory)')
+    p.add_argument('--settingsprovider', type=Path, default=None,
+                   help='T2-patched SettingsProvider APK to carry over '
+                        f'(default: the pinned {SETTINGS_PROVIDER_LOCAL.name})')
     p.add_argument('--release-version', default=RELEASE_VERSION,
                    help=f'only {RELEASE_VERSION} is defined for this delta')
     a = p.parse_args()
     release = a.release_version
     assert re.fullmatch(r'\d+\.\d+\.\d+', release), release
     assert release == RELEASE_VERSION, f'this delta ships {RELEASE_VERSION} (got {release})'
+    apk = a.settingsprovider or SETTINGS_PROVIDER_LOCAL
     bundle = a.bundle or a.input.parent
     build_meta = json.loads((bundle / 'system-build.json').read_text())
     bundle_manifest = json.loads((bundle / 'manifest.json').read_text())
@@ -464,21 +533,29 @@ def main():
          f'{build_meta["output_sha256"]} ({a.input}; is this the official '
          f'{BASE_RELEASE_VERSION} system image?)')
     print(f'[84] input verified: sha256 {input_sha}')
+    # 1b — the m5 T2 SettingsProvider pin (abort BEFORE any write unless the
+    # APK is byte-for-byte the file the device has run since m5).
+    assert_settings_provider_pin(apk)
     # Structural preconditions on the base (abort before any write): it must
     # NOT already carry the m7 artifacts, and must contain what the delta
     # rewrites or what the v1.0.1 changes map claims installed.
     assert not path_exists(a.input, ADDED_M7_PATHS[0]) \
         and not path_exists(a.input, ADDED_M7_PATHS[1]), \
         'the v1.0.1 base already contains the m7 files — minimal-delta premise broken'
-    for path in sorted(RELEASE_STAMPED_PATHS):
-        assert path_exists(a.input, path), f'release-metadata path missing in the base: {path}'
+    for path in sorted((*RELEASE_STAMPED_PATHS, SETTINGS_PROVIDER_REMOTE)):
+        assert path_exists(a.input, path), f'path missing in the base: {path}'
     for path, digest in sorted(v101_changes.items()):
         if digest == 'removed' or path in RELEASE_STAMPED_PATHS:
             continue
         assert path_exists(a.input, path), f'v1.0.1 changes entry missing in the base: {path}'
-    # 2 — fresh work copy; install exactly the two m7 files + release stamps,
-    # via the builder's own primitives (0644 root:root + selinux label + sha
-    # round-trip + changes record).
+    # The entry the T2 APK replaces: its mode/uid/gid must be carried over.
+    replaced = directory_entry(a.input, SETTINGS_PROVIDER_REMOTE)
+    assert replaced is not None and replaced.type == 'file', \
+        f'base lacks the regular file the T2 SettingsProvider replaces: {SETTINGS_PROVIDER_REMOTE}'
+    assert replaced.sha256 is None  # ls has no hashes; content identity is a put() readback
+    # 2 — fresh work copy; install the two m7 files, the T2 SettingsProvider
+    # replacement and the release stamps via the builder's own primitives
+    # (0644 root:root + selinux label + sha round-trip + changes record).
     assert not a.out.exists(), 'Output already exists'
     assert a.input.resolve() != a.out.resolve()
     a.out.parent.mkdir(parents=True, exist_ok=True)
@@ -495,6 +572,22 @@ def main():
         run_m7_gates(editor)
         assert_voice_capable_off(editor)
         hal_sha, wifi_sha = extract_pinned_firmware(editor)
+        # 3b — the m5 T2 SettingsProvider, via the builder's own
+        # --settingsprovider code path (put(): rm + write, selinux label,
+        # content readback, changes record). The replaced file's metadata is
+        # re-set on the fresh inode (put() writes 0644 root:root; the file it
+        # replaces carries its own owner/mode) and asserted by readback.
+        editor.put(apk, SETTINGS_PROVIDER_REMOTE)
+        editor.debug(f'set_inode_field {SETTINGS_PROVIDER_REMOTE} mode 0{replaced.mode}')
+        editor.debug(f'set_inode_field {SETTINGS_PROVIDER_REMOTE} uid {replaced.uid}')
+        editor.debug(f'set_inode_field {SETTINGS_PROVIDER_REMOTE} gid {replaced.gid}')
+        installed = directory_entry(a.out, SETTINGS_PROVIDER_REMOTE)
+        assert installed is not None, 'the T2 SettingsProvider install vanished'
+        assert (installed.mode, installed.uid, installed.gid, installed.nlink) \
+            == (replaced.mode, replaced.uid, replaced.gid, replaced.nlink), \
+            (f'T2 SettingsProvider metadata does not match the file it replaces: '
+             f'{(installed.mode, installed.uid, installed.gid, installed.nlink)} vs '
+             f'{(replaced.mode, replaced.uid, replaced.gid, replaced.nlink)}')
     fsck_repair_and_verify(a.out)
     # The two pins computed on the new image must equal the v1.0.1 values.
     assert hal_sha == build_meta['audio_hal_sha256'], \
