@@ -347,7 +347,8 @@ Earlier sections 1–8 are unchanged. Branch `m7-wifi-rejoin`, not pushed.
 `/priv-app/SettingsProvider/SettingsProvider.apk`
 (stock `803f2b66…`, 287,212 B, `644 0:2000` → T2 `c6fc0cc4…`, 285,345 B,
 same `644 0:2000` layout; label identical `u:object_r:system_file:s0`).
-All 87 differing 4 KiB blocks accounted for (bookkeeping + allowed files'.
+All 87 differing 4 KiB blocks accounted for (bookkeeping + the allowed
+files' data). No other path differs.
 
 ### 9.4 Comparison verdict 2 — the decisive acceptance (`out/m7/device-vs-delta-comparison.txt`)
 
