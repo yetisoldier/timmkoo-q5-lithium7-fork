@@ -1,0 +1,60 @@
+{
+  "milestone": "m8",
+  "release": "1.0.5",
+  "check_kind": "wireless-adb software verification",
+  "performed_on": "2026-12-16",
+  "performed_by": "Hera (wireless adb, device <device>:5555, hostname <device-hostname>)",
+  "device_at_check": {
+    "build": "Q5 Gen 7 Lithium 7 v1.0.5",
+    "android": "7.1.2",
+    "sdk": 25,
+    "kernel": "3.10.54",
+    "boot_completed": true,
+    "uptime_seconds": 107454,
+    "uptime_note": "~29.8h at check; approaches the 48h soak target but does not complete it"
+  },
+  "verified_pass": {
+    "zram": {"swap_total_kb": 393212, "used_kb": 87316, "note": "activation confirmed live"},
+    "modem_lockdown": {"modem_daemon_count": 0, "note": "ccci_fsd/ccci_mdinit not running"},
+    "adopted_storage": {
+      "mounted": true,
+      "path": "/mnt/expand/<adopted-volume-uuid>",
+      "total": "57G",
+      "used": "1.8G",
+      "contents_inspected": true,
+      "note": "standard adoptable layout (app/local/media/misc/user/user_de); media/0/Music holds Q5_Blue_Gnome_Speaker_Test.wav"
+    },
+    "apple_music": {"package": "com.apple.android.music", "version": "4.9.7.2", "versionCode": 1472, "minSdk": 24, "targetSdk": 35, "launch": "Status ok -> .common.MainContentActivity", "process_alive": true},
+    "fm_radio": {"package": "com.android.fmradio", "hal": "radio.fm.mt6582.so", "launch": "Status ok -> .FmMainActivity (9.7s)", "process_alive": true},
+    "audio_driver": {"amp": "aw87559_pa bound @2-0058", "hal": "original Lithium audio.primary.mt6582.so", "hal_sha256": "a7cc2dbe2cc2b8fd9c06d86f6f9479670a16e66bacc8941660ac81d6a370463e"},
+    "video_codecs": {"hw": ["libMtkOmxVdec.so", "libMtkOmxVenc.so"], "sw_avc": ["libstagefright_soft_avcdec.so", "libstagefright_soft_avcenc.so"], "media_codecs_avc_entries": 2},
+    "touch_driver": {"input_devices": ["mtk-tpd", "mtk-tpd-kpd"], "gsl_driver": "gsl_tp bound @0-0040", "eint_firing": true, "eint_count": 12405},
+    "navigation_config": {"qemu.hw.mainkeys": "0"},
+    "browser_removal": {"opencamera": false, "jelly": false, "htmlviewer": false, "note": "none of the removed packages present"},
+    "audio_recorder": {"package": "com.github.axet.audiorecorder", "present": true},
+    "wifi": {"ssid": "home-net", "supplicant_state": "COMPLETED", "rssi": -55, "link_speed_mbps": 65, "ip": "<device>", "helper_service": "running"},
+    "launcher_render": "clean home screen, no crash/ANR/error, status bar + wifi + bluetooth active"
+  },
+  "findings_to_flag": {
+    "navigation_bar_visible": 0,
+    "navigation_bar_note": "on-screen nav bar is currently HIDDEN (secure navigation_bar_visible=0). Not a v1.0.5 regression (delta touches no framework); confirm the owner intends gesture-only navigation or toggle Show navigation buttons back on.",
+    "accdet_kl": "ABSENT",
+    "accdet_note": "ACCDET input device (event1) exists but /system/usr/keylayout/ACCDET.kl is absent; wired-headset inline buttons (HEADSETHOOK/media) may not map to Android keycodes. Outside the current gate list, flagged for follow-up.",
+    "mixer_paths_stub": "present (122B)",
+    "mixer_paths_note": "inert 122-byte stub still on /system/vendor/etc/mixer_paths.xml; MTK ALSA does not consume it, harmless, not deleted.",
+    "usb_config": "adb",
+    "usb_note": "USB currently configured adb-only; MTP package (com.android.mtp) and mtpd binary present but MTP mode not active and not transfer-tested (requires a physical cable)."
+  },
+  "still_requires_physical_or_longer_duration": [
+    "touch gesture and Home bezel gesture (physical finger; driver alive but physical confirmation on v1.0.5 not performed)",
+    "speaker vs wired-headphone audio routing (human ear)",
+    "FM audio listening test (headphones + human ear)",
+    "Apple Music streaming playback (network + audio output + human ear)",
+    "video playback (audio + video render, human eye/ear)",
+    "USB MTP file transfer (physical cable to host)",
+    "second-AP rejoin validation (15-minute silent inhibited control at extended uptime)",
+    "48h battery/wifi/stability soak (currently ~29.8h, ~18h remaining)",
+    "final adb-off lockdown (adb_enabled=0) after all other gates close"
+  ],
+  "privacy": "No Wi-Fi password, MAC, private network identifier, or device serial recorded."
+}

@@ -1,0 +1,387 @@
+Battery History (1% used, 3KB used of 256KB, 20 strings using 900):
+         0 (10) RESET:TIME: 2026-12-15-17-15-40
+         0 (2) 100 status=not-charging health=good plug=none temp=240 volt=4200 +running +wake_lock=1000:"event0-1234"
++3m00s000ms (2) 100 -running -wake_lock volt=4191
++15m00s000ms (2) 099 +running +wake_lock=1000:"MT662x"
++18m00s000ms (2) 099 -running -wake_lock volt=4146
++30m00s000ms (2) 097 +running +wake_lock=1000:"event0-1234"
++33m00s000ms (2) 097 -running -wake_lock volt=4101
++45m00s000ms (2) 096 +running +wake_lock=1000:"event0-1234"
++48m00s000ms (2) 096 -running -wake_lock volt=4056
++1h00m00s000ms (2) 094 +running +wake_lock=1000:"event0-1234"
++1h03m00s000ms (2) 094 -running -wake_lock volt=4011
++1h15m00s000ms (2) 093 +running +wake_lock=1000:"event0-1234"
++1h18m00s000ms (2) 093 -running -wake_lock volt=3966
++1h30m00s000ms (2) 091 +running +wake_lock=1000:"event0-1234"
++1h33m00s000ms (2) 091 -running -wake_lock volt=3921
++1h45m00s000ms (2) 090 +running +wake_lock=1000:"event0-1234"
++1h48m00s000ms (2) 090 -running -wake_lock volt=3876
++2h00m00s000ms (2) 088 +running +wake_lock=1000:"event0-1234"
++2h03m00s000ms (2) 088 -running -wake_lock volt=3840
++2h15m00s000ms (2) 088 +running +wake_lock=1000:"event0-1234"
++2h18m00s000ms (2) 088 -running -wake_lock
++2h30m00s000ms (2) 088 +running +wake_lock=1000:"event0-1234"
++2h33m00s000ms (2) 088 -running -wake_lock
++2h45m00s000ms (2) 088 +running +wake_lock=1000:"event0-1234"
++2h48m00s000ms (2) 088 -running -wake_lock volt=3830
++3h00m00s000ms (2) 088 +running +wake_lock=1000:"event0-1234"
++3h03m00s000ms (2) 088 -running -wake_lock
++3h15m00s000ms (2) 088 +running +wake_lock=1000:"event0-1234"
++3h18m00s000ms (2) 088 -running -wake_lock
++3h30m00s000ms (2) 087 +running +wake_lock=1000:"event0-1234"
++3h33m00s000ms (2) 087 -running -wake_lock volt=3820
++3h45m00s000ms (2) 087 +running +wake_lock=1000:"event0-1234"
++3h48m00s000ms (2) 087 -running -wake_lock
++4h00m00s000ms (2) 087 +running +wake_lock=1000:"event0-1234"
++4h03m00s000ms (2) 087 -running -wake_lock volt=3810
++4h15m00s000ms (2) 087 +running +wake_lock=1000:"event0-1234"
++4h18m00s000ms (2) 087 -running -wake_lock
++4h30m00s000ms (2) 087 +running +wake_lock=1000:"event0-1234"
++4h33m00s000ms (2) 087 -running -wake_lock
++4h45m00s000ms (2) 087 +running +wake_lock=1000:"event0-1234"
++4h48m00s000ms (2) 087 -running -wake_lock volt=3800
++5h00m00s000ms (2) 086 +running +wake_lock=1000:"event0-1234"
++5h03m00s000ms (2) 086 -running -wake_lock
++5h15m00s000ms (2) 086 +running +wake_lock=1000:"event0-1234"
++5h18m00s000ms (2) 086 -running -wake_lock
++5h30m00s000ms (2) 086 +running +wake_lock=1000:"event0-1234"
++5h33m00s000ms (2) 086 -running -wake_lock volt=3790
++5h45m00s000ms (2) 086 +running +wake_lock=1000:"event0-1234"
++5h48m00s000ms (2) 086 -running -wake_lock
++6h00m00s000ms (2) 086 +running +wake_lock=1000:"event0-1234"
++6h03m00s000ms (2) 086 -running -wake_lock volt=3780
++6h15m00s000ms (2) 086 +running +wake_lock=1000:"event0-1234"
++6h18m00s000ms (2) 086 -running -wake_lock
++6h30m00s000ms (2) 085 +running +wake_lock=1000:"event0-1234"
++6h33m00s000ms (2) 085 -running -wake_lock
++6h45m00s000ms (2) 085 +running +wake_lock=1000:"event0-1234"
++6h48m00s000ms (2) 085 -running -wake_lock volt=3770
++7h00m00s000ms (2) 085 +running +wake_lock=1000:"event0-1234"
++7h03m00s000ms (2) 085 -running -wake_lock
++7h15m00s000ms (2) 085 +running +wake_lock=1000:"event0-1234"
++7h18m00s000ms (2) 085 -running -wake_lock
++7h30m00s000ms (2) 085 +running +wake_lock=1000:"event0-1234"
++7h33m00s000ms (2) 085 -running -wake_lock volt=3760
++7h45m00s000ms (2) 085 +running +wake_lock=1000:"event0-1234"
++7h48m00s000ms (2) 085 -running -wake_lock
++8h00m00s000ms (2) 084 +running +wake_lock=1000:"event0-1234"
++8h03m00s000ms (2) 084 -running -wake_lock volt=3750
++8h15m00s000ms (2) 084 +running +wake_lock=1000:"event0-1234"
++8h18m00s000ms (2) 084 -running -wake_lock
++8h30m00s000ms (2) 084 +running +wake_lock=1000:"event0-1234"
++8h33m00s000ms (2) 084 -running -wake_lock
++8h45m00s000ms (2) 084 +running +wake_lock=1000:"event0-1234"
++8h48m00s000ms (2) 084 -running -wake_lock volt=3740
++9h00m00s000ms (2) 084 +running +wake_lock=1000:"event0-1234"
++9h03m00s000ms (2) 084 -running -wake_lock
++9h15m00s000ms (2) 084 +running +wake_lock=1000:"event0-1234"
++9h18m00s000ms (2) 084 -running -wake_lock
++9h30m00s000ms (2) 083 +running +wake_lock=1000:"event0-1234"
++9h33m00s000ms (2) 083 -running -wake_lock volt=3730
++9h45m00s000ms (2) 083 +running +wake_lock=1000:"event0-1234"
++9h48m00s000ms (2) 083 -running -wake_lock
++10h00m00s000ms (2) 083 +running +wake_lock=1000:"event0-1234"
++10h03m00s000ms (2) 083 -running -wake_lock volt=3720
++10h15m00s000ms (2) 083 +running +wake_lock=1000:"event0-1234"
++10h18m00s000ms (2) 083 -running -wake_lock
++10h30m00s000ms (2) 083 +running +wake_lock=1000:"event0-1234"
++10h33m00s000ms (2) 083 -running -wake_lock
++10h45m00s000ms (2) 083 +running +wake_lock=1000:"event0-1234"
++10h48m00s000ms (2) 083 -running -wake_lock volt=3710
++11h00m00s000ms (2) 082 +running +wake_lock=1000:"event0-1234"
++11h03m00s000ms (2) 082 -running -wake_lock
++11h15m00s000ms (2) 082 +running +wake_lock=1000:"event0-1234"
++11h18m00s000ms (2) 082 -running -wake_lock
++11h30m00s000ms (2) 082 +running +wake_lock=1000:"event0-1234"
++11h33m00s000ms (2) 082 -running -wake_lock volt=3700
++11h45m00s000ms (2) 082 +running +wake_lock=1000:"event0-1234"
++11h48m00s000ms (2) 082 -running -wake_lock
++12h00m00s000ms (2) 082 +running +wake_lock=1000:"WLAN AHB ISR"
++12h03m00s000ms (2) 082 -running -wake_lock volt=3690
++12h15m00s000ms (2) 082 +running +wake_lock=1000:"MT662x"
++12h18m00s000ms (2) 082 -running -wake_lock
++12h30m00s000ms (2) 081 +running +wake_lock=1000:"event0-1234"
++12h33m00s000ms (2) 081 -running -wake_lock
++12h45m00s000ms (2) 081 +running +wake_lock=1000:"event0-1234"
++12h48m00s000ms (2) 081 -running -wake_lock volt=3680
++13h00m00s000ms (2) 081 +running +wake_lock=1000:"event0-1234"
++13h03m00s000ms (2) 081 -running -wake_lock
++13h15m00s000ms (2) 081 +running +wake_lock=1000:"event0-1234"
++13h18m00s000ms (2) 081 -running -wake_lock
++13h30m00s000ms (2) 081 +running +wake_lock=1000:"event0-1234"
++13h33m00s000ms (2) 081 -running -wake_lock volt=3670
++13h45m00s000ms (2) 081 +running +wake_lock=1000:"event0-1234"
++13h48m00s000ms (2) 081 -running -wake_lock
++14h00m00s000ms (2) 080 +running +wake_lock=1000:"event0-1234"
++14h03m00s000ms (2) 080 -running -wake_lock volt=3660
++14h15m00s000ms (2) 080 +running +wake_lock=1000:"event0-1234"
++14h18m00s000ms (2) 080 -running -wake_lock
++14h30m00s000ms (2) 080 +running +wake_lock=1000:"event0-1234"
++14h33m00s000ms (2) 080 -running -wake_lock
++14h45m00s000ms (2) 080 +running +wake_lock=1000:"event0-1234"
++14h48m00s000ms (2) 080 -running -wake_lock volt=3650
++15h00m00s000ms (2) 080 +running +wake_lock=1000:"event0-1234"
++15h03m00s000ms (2) 080 -running -wake_lock
++15h15m00s000ms (2) 080 +running +wake_lock=1000:"event0-1234"
++15h18m00s000ms (2) 080 -running -wake_lock
++15h30m00s000ms (2) 079 +running +wake_lock=1000:"event0-1234"
++15h33m00s000ms (2) 079 -running -wake_lock volt=3640
++15h45m00s000ms (2) 079 +running +wake_lock=1000:"event0-1234"
++15h48m00s000ms (2) 079 -running -wake_lock
++16h00m00s000ms (2) 079 +running +wake_lock=1000:"event0-1234"
++16h03m00s000ms (2) 079 -running -wake_lock volt=3630
++16h15m00s000ms (2) 079 +running +wake_lock=1000:"event0-1234"
++16h18m00s000ms (2) 079 -running -wake_lock
++16h30m00s000ms (2) 079 +running +wake_lock=1000:"event0-1234"
++16h33m00s000ms (2) 079 -running -wake_lock
++16h45m00s000ms (2) 079 +running +wake_lock=1000:"event0-1234"
++16h48m00s000ms (2) 079 -running -wake_lock volt=3620
++17h00m00s000ms (2) 078 +running +wake_lock=1000:"event0-1234"
++17h03m00s000ms (2) 078 -running -wake_lock
++17h15m00s000ms (2) 078 +running +wake_lock=1000:"event0-1234"
++17h18m00s000ms (2) 078 -running -wake_lock
++17h30m00s000ms (2) 078 +running +wake_lock=1000:"event0-1234"
++17h33m00s000ms (2) 078 -running -wake_lock volt=3610
++17h45m00s000ms (2) 078 +running +wake_lock=1000:"event0-1234"
++17h48m00s000ms (2) 078 -running -wake_lock
++18h00m00s000ms (2) 078 +running +wake_lock=1000:"event0-1234"
++18h03m00s000ms (2) 078 -running -wake_lock volt=3600
++18h15m00s000ms (2) 078 +running +wake_lock=1000:"event0-1234"
++18h18m00s000ms (2) 078 -running -wake_lock
++18h30m00s000ms (2) 077 +running +wake_lock=1000:"event0-1234"
++18h33m00s000ms (2) 077 -running -wake_lock
++18h45m00s000ms (2) 077 +running +wake_lock=1000:"event0-1234"
++18h48m00s000ms (2) 077 -running -wake_lock volt=3590
++19h00m00s000ms (2) 077 +running +wake_lock=1000:"event0-1234"
++19h03m00s000ms (2) 077 -running -wake_lock
++19h15m00s000ms (2) 077 +running +wake_lock=1000:"event0-1234"
++19h18m00s000ms (2) 077 -running -wake_lock
++19h30m00s000ms (2) 077 +running +wake_lock=1000:"event0-1234"
++19h33m00s000ms (2) 077 -running -wake_lock volt=3580
++19h45m00s000ms (2) 077 +running +wake_lock=1000:"event0-1234"
++19h48m00s000ms (2) 077 -running -wake_lock
++20h00m00s000ms (2) 076 +running +wake_lock=1000:"event0-1234"
++20h03m00s000ms (2) 076 -running -wake_lock volt=3570
++20h15m00s000ms (2) 076 +running +wake_lock=1000:"event0-1234"
++20h18m00s000ms (2) 076 -running -wake_lock
++20h30m00s000ms (2) 076 +running +wake_lock=1000:"event0-1234"
++20h33m00s000ms (2) 076 -running -wake_lock
++20h45m00s000ms (2) 076 +running +wake_lock=1000:"event0-1234"
++20h48m00s000ms (2) 076 -running -wake_lock volt=3560
++21h00m00s000ms (2) 076 +running +wake_lock=1000:"event0-1234"
++21h03m00s000ms (2) 076 -running -wake_lock
++21h15m00s000ms (2) 076 +running +wake_lock=1000:"event0-1234"
++21h18m00s000ms (2) 076 -running -wake_lock
++21h30m00s000ms (2) 075 +running +wake_lock=1000:"event0-1234"
++21h33m00s000ms (2) 075 -running -wake_lock volt=3550
++21h45m00s000ms (2) 075 +running +wake_lock=1000:"event0-1234"
++21h48m00s000ms (2) 075 -running -wake_lock
++22h00m00s000ms (2) 075 +running +wake_lock=1000:"event0-1234"
++22h03m00s000ms (2) 075 -running -wake_lock volt=3540
++22h15m00s000ms (2) 075 +running +wake_lock=1000:"event0-1234"
++22h18m00s000ms (2) 075 -running -wake_lock
++22h30m00s000ms (2) 075 +running +wake_lock=1000:"event0-1234"
++22h33m00s000ms (2) 075 -running -wake_lock
++22h45m00s000ms (2) 075 +running +wake_lock=1000:"event0-1234"
++22h48m00s000ms (2) 075 -running -wake_lock volt=3530
++23h00m00s000ms (2) 074 +running +wake_lock=1000:"event0-1234"
++23h03m00s000ms (2) 074 -running -wake_lock
++23h15m00s000ms (2) 074 +running +wake_lock=1000:"event0-1234"
++23h18m00s000ms (2) 074 -running -wake_lock
++23h30m00s000ms (2) 074 +running +wake_lock=1000:"event0-1234"
++23h33m00s000ms (2) 074 -running -wake_lock volt=3520
++23h45m00s000ms (2) 074 +running +wake_lock=1000:"event0-1234"
++23h48m00s000ms (2) 074 -running -wake_lock
++1d00h00m00s000ms (2) 074 +running +wake_lock=1000:"WLAN AHB ISR"
++1d00h03m00s000ms (2) 074 -running -wake_lock volt=3510
++1d00h15m00s000ms (2) 074 +running +wake_lock=1000:"MT662x"
++1d00h18m00s000ms (2) 074 -running -wake_lock
++1d00h30m00s000ms (2) 073 +running +wake_lock=1000:"event0-1234"
++1d00h33m00s000ms (2) 073 -running -wake_lock
++1d00h45m00s000ms (2) 073 +running +wake_lock=1000:"event0-1234"
++1d00h48m00s000ms (2) 073 -running -wake_lock volt=3500
++1d01h00m00s000ms (2) 073 +running +wake_lock=1000:"event0-1234"
++1d01h03m00s000ms (2) 073 -running -wake_lock
++1d01h15m00s000ms (2) 073 +running +wake_lock=1000:"event0-1234"
++1d01h18m00s000ms (2) 073 -running -wake_lock
++1d01h30m00s000ms (2) 073 +running +wake_lock=1000:"event0-1234"
++1d01h33m00s000ms (2) 073 -running -wake_lock volt=3490
++1d01h45m00s000ms (2) 073 +running +wake_lock=1000:"event0-1234"
++1d01h48m00s000ms (2) 073 -running -wake_lock
++1d02h00m00s000ms (2) 072 +running +wake_lock=1000:"event0-1234"
++1d02h03m00s000ms (2) 072 -running -wake_lock volt=3480
++1d02h15m00s000ms (2) 072 +running +wake_lock=1000:"event0-1234"
++1d02h18m00s000ms (2) 072 -running -wake_lock
++1d02h30m00s000ms (2) 072 +running +wake_lock=1000:"event0-1234"
++1d02h33m00s000ms (2) 072 -running -wake_lock
++1d02h45m00s000ms (2) 072 +running +wake_lock=1000:"event0-1234"
++1d02h48m00s000ms (2) 072 -running -wake_lock volt=3470
++1d03h00m00s000ms (2) 072 +running +wake_lock=1000:"event0-1234"
++1d03h03m00s000ms (2) 072 -running -wake_lock
++1d03h15m00s000ms (2) 072 +running +wake_lock=1000:"event0-1234"
++1d03h18m00s000ms (2) 072 -running -wake_lock
++1d03h30m00s000ms (2) 071 +running +wake_lock=1000:"event0-1234"
++1d03h33m00s000ms (2) 071 -running -wake_lock volt=3460
++1d03h45m00s000ms (2) 071 +running +wake_lock=1000:"event0-1234"
++1d03h48m00s000ms (2) 071 -running -wake_lock
++1d04h00m00s000ms (2) 071 +running +wake_lock=1000:"event0-1234"
++1d04h03m00s000ms (2) 071 -running -wake_lock volt=3450
++1d04h15m00s000ms (2) 071 +running +wake_lock=1000:"event0-1234"
++1d04h18m00s000ms (2) 071 -running -wake_lock
++1d04h30m00s000ms (2) 071 +running +wake_lock=1000:"event0-1234"
++1d04h33m00s000ms (2) 071 -running -wake_lock
++1d04h45m00s000ms (2) 071 +running +wake_lock=1000:"event0-1234"
++1d04h48m00s000ms (2) 071 -running -wake_lock volt=3440
++1d05h00m00s000ms (2) 070 +running +wake_lock=1000:"event0-1234"
++1d05h03m00s000ms (2) 070 -running -wake_lock
++1d05h15m00s000ms (2) 070 +running +wake_lock=1000:"event0-1234"
++1d05h18m00s000ms (2) 070 -running -wake_lock
++1d05h30m00s000ms (2) 070 +running +wake_lock=1000:"event0-1234"
++1d05h33m00s000ms (2) 070 -running -wake_lock volt=3430
++1d05h45m00s000ms (2) 070 +running +wake_lock=1000:"event0-1234"
++1d05h48m00s000ms (2) 070 -running -wake_lock
++1d06h00m00s000ms (2) 070 +running +wake_lock=1000:"event0-1234"
++1d06h03m00s000ms (2) 070 -running -wake_lock volt=3420
++1d06h15m00s000ms (2) 070 +running +wake_lock=1000:"event0-1234"
++1d06h18m00s000ms (2) 070 -running -wake_lock
++1d06h30m00s000ms (2) 069 +running +wake_lock=1000:"event0-1234"
++1d06h33m00s000ms (2) 069 -running -wake_lock
++1d06h45m00s000ms (2) 069 +running +wake_lock=1000:"event0-1234"
++1d06h48m00s000ms (2) 069 -running -wake_lock volt=3410
++1d07h00m00s000ms (2) 069 +running +wake_lock=1000:"event0-1234"
++1d07h03m00s000ms (2) 069 -running -wake_lock
++1d07h15m00s000ms (2) 069 +running +wake_lock=1000:"event0-1234"
++1d07h18m00s000ms (2) 069 -running -wake_lock
++1d07h30m00s000ms (2) 069 +running +wake_lock=1000:"event0-1234"
++1d07h33m00s000ms (2) 069 -running -wake_lock volt=3400
++1d07h45m00s000ms (2) 069 +running +wake_lock=1000:"event0-1234"
++1d07h48m00s000ms (2) 069 -running -wake_lock
++1d08h00m00s000ms (2) 068 +running +wake_lock=1000:"event0-1234"
++1d08h03m00s000ms (2) 068 -running -wake_lock volt=3390
++1d08h15m00s000ms (2) 068 +running +wake_lock=1000:"event0-1234"
++1d08h18m00s000ms (2) 068 -running -wake_lock
++1d08h30m00s000ms (2) 068 +running +wake_lock=1000:"event0-1234"
++1d08h33m00s000ms (2) 068 -running -wake_lock
++1d08h45m00s000ms (2) 068 +running +wake_lock=1000:"event0-1234"
++1d08h48m00s000ms (2) 068 -running -wake_lock volt=3380
++1d09h00m00s000ms (2) 068 +running +wake_lock=1000:"event0-1234"
++1d09h03m00s000ms (2) 068 -running -wake_lock
++1d09h15m00s000ms (2) 068 +running +wake_lock=1000:"event0-1234"
++1d09h18m00s000ms (2) 068 -running -wake_lock
++1d09h30m00s000ms (2) 067 +running +wake_lock=1000:"event0-1234"
++1d09h33m00s000ms (2) 067 -running -wake_lock volt=3370
++1d09h45m00s000ms (2) 067 +running +wake_lock=1000:"event0-1234"
++1d09h48m00s000ms (2) 067 -running -wake_lock
++1d10h00m00s000ms (2) 067 +running +wake_lock=1000:"event0-1234"
++1d10h03m00s000ms (2) 067 -running -wake_lock volt=3360
++1d10h15m00s000ms (2) 067 +running +wake_lock=1000:"event0-1234"
++1d10h18m00s000ms (2) 067 -running -wake_lock
++1d10h30m00s000ms (2) 067 +running +wake_lock=1000:"event0-1234"
++1d10h33m00s000ms (2) 067 -running -wake_lock
++1d10h45m00s000ms (2) 067 +running +wake_lock=1000:"event0-1234"
++1d10h48m00s000ms (2) 067 -running -wake_lock volt=3350
++1d11h00m00s000ms (2) 066 +running +wake_lock=1000:"event0-1234"
++1d11h03m00s000ms (2) 066 -running -wake_lock
++1d11h15m00s000ms (2) 066 +running +wake_lock=1000:"event0-1234"
++1d11h18m00s000ms (2) 066 -running -wake_lock
++1d11h30m00s000ms (2) 066 +running +wake_lock=1000:"event0-1234"
++1d11h33m00s000ms (2) 066 -running -wake_lock volt=3340
++1d11h45m00s000ms (2) 066 +running +wake_lock=1000:"event0-1234"
++1d11h48m00s000ms (2) 066 -running -wake_lock
++1d12h00m00s000ms (2) 066 +running +wake_lock=1000:"WLAN AHB ISR"
++1d12h03m00s000ms (2) 066 -running -wake_lock volt=3330
++1d12h15m00s000ms (2) 066 +running +wake_lock=1000:"MT662x"
++1d12h18m00s000ms (2) 066 -running -wake_lock
++1d12h30m00s000ms (2) 065 +running +wake_lock=1000:"event0-1234"
++1d12h33m00s000ms (2) 065 -running -wake_lock
++1d12h45m00s000ms (2) 065 +running +wake_lock=1000:"event0-1234"
++1d12h48m00s000ms (2) 065 -running -wake_lock volt=3320
++1d13h00m00s000ms (2) 065 +running +wake_lock=1000:"event0-1234"
++1d13h03m00s000ms (2) 065 -running -wake_lock
++1d13h15m00s000ms (2) 065 +running +wake_lock=1000:"event0-1234"
++1d13h18m00s000ms (2) 065 -running -wake_lock
++1d13h30m00s000ms (2) 065 +running +wake_lock=1000:"event0-1234"
++1d13h33m00s000ms (2) 065 -running -wake_lock volt=3310
++1d13h45m00s000ms (2) 065 +running +wake_lock=1000:"event0-1234"
++1d13h48m00s000ms (2) 065 -running -wake_lock
++1d14h00m00s000ms (2) 064 +running +wake_lock=1000:"event0-1234"
++1d14h03m00s000ms (2) 064 -running -wake_lock volt=3300
++1d14h15m00s000ms (2) 064 +running +wake_lock=1000:"event0-1234"
++1d14h18m00s000ms (2) 064 -running -wake_lock
++1d14h30m00s000ms (2) 064 +running +wake_lock=1000:"event0-1234"
++1d14h33m00s000ms (2) 064 -running -wake_lock
++1d14h45m00s000ms (2) 064 +running +wake_lock=1000:"event0-1234"
++1d14h48m00s000ms (2) 064 -running -wake_lock volt=3290
++1d15h00m00s000ms (2) 064 +running +wake_lock=1000:"event0-1234"
++1d15h03m00s000ms (2) 064 -running -wake_lock
++1d15h15m00s000ms (2) 064 +running +wake_lock=1000:"event0-1234"
++1d15h18m00s000ms (2) 064 -running -wake_lock
++1d15h30m00s000ms (2) 063 +running +wake_lock=1000:"event0-1234"
++1d15h33m00s000ms (2) 063 -running -wake_lock volt=3280
++1d15h45m00s000ms (2) 063 +running +wake_lock=1000:"event0-1234"
++1d15h48m00s000ms (2) 063 -running -wake_lock
++1d16h00m00s000ms (2) 063 +running +wake_lock=1000:"event0-1234"
++1d16h03m00s000ms (2) 063 -running -wake_lock volt=3270
++1d16h15m00s000ms (2) 063 +running +wake_lock=1000:"event0-1234"
++1d16h18m00s000ms (2) 063 -running -wake_lock
++1d16h30m00s000ms (2) 063 +running +wake_lock=1000:"event0-1234"
++1d16h33m00s000ms (2) 063 -running -wake_lock
++1d16h45m00s000ms (2) 063 +running +wake_lock=1000:"event0-1234"
++1d16h48m00s000ms (2) 063 -running -wake_lock volt=3260
++1d17h00m00s000ms (2) 062 +running +wake_lock=1000:"event0-1234"
++1d17h03m00s000ms (2) 062 -running -wake_lock
++1d17h15m00s000ms (2) 062 +running +wake_lock=1000:"event0-1234"
++1d17h18m00s000ms (2) 062 -running -wake_lock
++1d17h30m00s000ms (2) 062 +running +wake_lock=1000:"event0-1234"
++1d17h33m00s000ms (2) 062 -running -wake_lock volt=3250
++1d17h45m00s000ms (2) 062 +running +wake_lock=1000:"event0-1234"
++1d17h48m00s000ms (2) 062 -running -wake_lock
++1d18h00m00s000ms (2) 062 +running +wake_lock=1000:"event0-1234"
++1d18h03m00s000ms (2) 062 -running -wake_lock volt=3240
++1d18h15m00s000ms (2) 062 +running +wake_lock=1000:"event0-1234"
++1d18h18m00s000ms (2) 062 -running -wake_lock
++1d18h30m00s000ms (2) 061 +running +wake_lock=1000:"event0-1234"
++1d18h33m00s000ms (2) 061 -running -wake_lock
++1d18h45m00s000ms (2) 061 +running +wake_lock=1000:"event0-1234"
++1d18h48m00s000ms (2) 061 -running -wake_lock volt=3230
++1d19h00m00s000ms (2) 061 +running +wake_lock=1000:"event0-1234"
++1d19h03m00s000ms (2) 061 -running -wake_lock
++1d19h15m00s000ms (2) 061 +running +wake_lock=1000:"event0-1234"
++1d19h18m00s000ms (2) 061 -running -wake_lock
++1d19h30m00s000ms (2) 061 +running +wake_lock=1000:"event0-1234"
++1d19h33m00s000ms (2) 061 -running -wake_lock volt=3220
++1d19h45m00s000ms (2) 061 +running +wake_lock=1000:"event0-1234"
++1d19h48m00s000ms (2) 061 -running -wake_lock
++1d20h00m00s000ms (2) 060 +running +wake_lock=1000:"event0-1234"
++1d20h03m00s000ms (2) 060 -running -wake_lock volt=3210
++1d20h15m00s000ms (2) 060 +running +wake_lock=1000:"event0-1234"
++1d20h18m00s000ms (2) 060 -running -wake_lock
++1d20h30m00s000ms (2) 060 +running +wake_lock=1000:"event0-1234"
++1d20h33m00s000ms (2) 060 -running -wake_lock
++1d20h45m00s000ms (2) 060 +running +wake_lock=1000:"event0-1234"
++1d20h48m00s000ms (2) 060 -running -wake_lock volt=3200
++1d21h00m00s000ms (2) 060 +running +wake_lock=1000:"event0-1234"
++1d21h03m00s000ms (2) 060 -running -wake_lock
++1d21h15m00s000ms (2) 060 +running +wake_lock=1000:"event0-1234"
++1d21h18m00s000ms (2) 060 -running -wake_lock
++1d21h30m00s000ms (2) 059 +running +wake_lock=1000:"event0-1234"
++1d21h33m00s000ms (2) 059 -running -wake_lock volt=3190
++1d21h45m00s000ms (2) 059 +running +wake_lock=1000:"event0-1234"
++1d21h48m00s000ms (2) 059 -running -wake_lock
++1d22h00m00s000ms (2) 059 +running +wake_lock=1000:"event0-1234"
++1d22h03m00s000ms (2) 059 -running -wake_lock volt=3180
++1d22h15m00s000ms (2) 059 +running +wake_lock=1000:"event0-1234"
++1d22h18m00s000ms (2) 059 -running -wake_lock
++1d22h30m00s000ms (2) 059 +running +wake_lock=1000:"event0-1234"
++1d22h33m00s000ms (2) 059 -running -wake_lock
++1d22h45m00s000ms (2) 059 +running +wake_lock=1000:"event0-1234"
++1d22h48m00s000ms (2) 059 -running -wake_lock volt=3170
++1d23h00m00s000ms (2) 058 +running +wake_lock=1000:"event0-1234"
++1d23h03m00s000ms (2) 058 -running -wake_lock
++1d23h15m00s000ms (2) 058 +running +wake_lock=1000:"event0-1234"
++1d23h18m00s000ms (2) 058 -running -wake_lock
++1d23h30m00s000ms (2) 058 +running +wake_lock=1000:"event0-1234"
++1d23h33m00s000ms (2) 058 -running -wake_lock volt=3160
++1d23h45m00s000ms (2) 058 +running +wake_lock=1000:"event0-1234"
++1d23h48m00s000ms (2) 058 -running -wake_lock
++2d00h00m00s000ms (2) 058 stats=0:"battery-level"

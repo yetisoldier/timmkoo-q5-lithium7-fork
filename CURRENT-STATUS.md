@@ -1,8 +1,10 @@
 # Q5 Lithium 7 bring-up — 2026-11-26
 
+**v1.0.6 (2026-12-18) is a tooling/gate delta on the unchanged v1.0.5/D47 images (no flash implied): soak run 1 failed (death ~7 h from a 72 % start); the causes are unresolved on whole-session integrals; the controlled 48 h re-run protocol, analyzer, and armed tripwires live in `docs/validation/soak-gate-48h.md` and `.specs/bob-v1.0.6-power-soak-spec.md`. Corrects two records: (a) the /proc/uptime-derived sleep claim remains withdrawn — sleep is batterystats realtime-vs-uptime only; (b) the live `wifi_sleep_policy=2` is a userdata-seeded stale row from the pre-m5 default — the installed T2 SettingsProvider does carry `def_wifi_sleep_policy=0`; resource defaults do not override existing Settings.Global rows. The release remains a TEST build.**
+
 **v1.0.4 test build (2026-12-15) is installed on one device, not yet released.** Its bounded helper is designed to repair daemon-side "disabled" drift when disconnected and issue a gated reconnect. The on-device helper logged a re-enable and reconnect, but the subsequent control showed Android itself could reconnect shortly after boot, so the original failure is not yet isolated.
 - **Installed:** rejoin helper (init service and shell script), unchanged D47 boot and logo.
-- **Pending:** reproduction with Android joining a second owner-controlled network, ideally after long uptime; 48-hour stability/battery soak; follow-up on the Wi-Fi-only boot tweak.
+- **Pending:** reproduction with Android joining a second owner-controlled network, ideally after long uptime; 48-hour stability/battery soak per `docs/validation/soak-gate-48h.md`; follow-up on the Wi-Fi-only boot tweak.
 
 **v1.0.3 (2026-11-29) is a kernel-only patch: D47 replaces the uptime-derived Wi-Fi MAC
 fallback with a deterministic address derived from the boot eMMC CID/PSN.** This kills the

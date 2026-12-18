@@ -1,0 +1,19 @@
+Battery History (1% used, 3KB used of 256KB, 20 strings using 900):
+         0 (10) RESET:TIME: 2026-12-15-17-15-40
++1m40s000ms (2) 100 +running +wake_lock=1000:"WLAN AHB ISR"
++6m40s000ms (2) 100 -running -wake_lock
++1h01m40s000ms (2) 099 +running +wake_lock=1000:"WLAN AHB ISR"
++1h06m40s000ms (2) 099 -running -wake_lock
++2h01m40s000ms (2) 098 +running +wake_lock=1000:"WLAN AHB ISR"
++2h06m40s000ms (2) 098 -running -wake_lock
++3h01m40s000ms (2) 097 +running +wake_lock=1000:"WLAN AHB ISR"
++3h06m40s000ms (2) 097 -running -wake_lock
++4h01m40s000ms (2) 096 +running +wake_lock=1000:"WLAN AHB ISR"
++4h06m40s000ms (2) 096 -running -wake_lock
++5h01m40s000ms (2) 095 +running +wake_lock=1000:"WLAN AHB ISR"
++5h06m40s000ms (2) 095 -running -wake_lock
++6h01m40s000ms (2) 094 +running +wake_lock=1000:"WLAN AHB ISR"
++6h06m40s000ms (2) 094 -running -wake_lock
++7h01m40s000ms (2) 093 +running +wake_lock=1000:"WLAN AHB ISR"
++7h06m40s000ms (2) 093 -running -wake_lock
++2d00h00m00s000ms (2) 060 stats=0:"battery-level"

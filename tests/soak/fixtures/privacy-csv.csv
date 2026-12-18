@@ -1,0 +1,4 @@
+ts_iso,ts_epoch,uptime_s,level_pct,voltage_mv,status,temp_c,wifi
+2026-12-02T00:00:00-0600,1796191200,0,100,4200,3,31.0,mWifiInfo SSID: home-net; BSSID: aa:bb:cc:dd:ee:ff; MAC: de:ad:be:ef:12:34; Supplicant state: COMPLETED; RSSI: -51; ip: 203.0.113.9
+2026-12-02T00:30:00-0600,1796193000,1800,99,4180,3,31.0,mWifiInfo SSID: home-net; BSSID: aa:bb:cc:dd:ee:ff; MAC: de:ad:be:ef:12:34; Supplicant state: COMPLETED; RSSI: -51; ip: 203.0.113.9
+2026-12-02T01:00:00-0600,1796194800,3600,98,4160,3,31.0,mWifiInfo SSID: home-net; BSSID: aa:bb:cc:dd:ee:ff; MAC: de:ad:be:ef:12:34; Supplicant state: COMPLETED; RSSI: -51; ip: 203.0.113.9

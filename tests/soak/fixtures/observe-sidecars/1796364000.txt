@@ -1,0 +1,4 @@
+Battery History (0% used, 0KB used of 256KB, 0 strings using 0)
+Statistics since last charge:
+  System starts: 0, currently on battery: true
+  Time on battery: 2d 0h 0m 0s 0ms (100.0%) realtime

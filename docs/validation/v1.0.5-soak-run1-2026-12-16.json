@@ -1,0 +1,211 @@
+{
+  "milestone": "m8",
+  "release": "1.0.5",
+  "check_kind": "soak run 1 \u2014 unplugged battery / Wi-Fi / stability (FAILED, did not complete)",
+  "performed_on": "2026-12-16 to 2026-12-17",
+  "performed_by": "Hera (wireless adb sampler, cron job 4a70a8891f7e, device <device>:5555)",
+  "samples_file": "docs/validation/q5-soak-samples-run1-2026-12-16.csv",
+  "sampler": {
+    "script": "~/.hermes/scripts/q5-soak-sampler.sh",
+    "cadence": "every 30m",
+    "budget": 40,
+    "rows_written": 41,
+    "online_rows": 14,
+    "offline_rows": 27,
+    "first_sample": "2026-12-16T21:14:58-0600",
+    "last_sample": "2026-12-17T17:56:49-0600",
+    "job_state": "completed (40/40), disabled"
+  },
+  "measurements": {
+    "start_level_pct": 72,
+    "start_voltage_mv": 3589,
+    "start_status": 4,
+    "start_uptime_s": 108440,
+    "start_temp_c": 24.0,
+    "flat_hold_window": "2026-12-16T21:14:58-0600 to 2026-12-17T00:21:48-0600 (3h07m at 72% / 3589 mV)",
+    "drop_window": "2026-12-17T00:21:48-0600 to 2026-12-17T03:58:49-0600: 72% to 15% in 3h37m (~15.7 pct points/h)",
+    "last_online_sample": "2026-12-17T03:58:49-0600 level 15%, 3412 mV, uptime 132672 s",
+    "first_offline_sample": "2026-12-17T04:29:48-0600",
+    "estimated_shutdown": "2026-12-17T04:10 to 04:25 (extrapolated)",
+    "uptime_reached_s": 132672,
+    "unplugged_runtime_from_72pct_h": 7.08,
+    "projected_full_charge_runtime_h": 9.8,
+    "wifi": "associated throughout; SSID home-net; RSSI -48 to -51 dBm; 65 Mbps; 2.4 GHz ch 6; no supplicant drops",
+    "temperature_c": 24.0
+  },
+  "gate_result": {
+    "target": "48-hour unplugged battery/Wi-Fi soak",
+    "uptime_soak_hit": false,
+    "uptime_shortfall_h": 11,
+    "battery_life_pass": false,
+    "notes": [
+      "Device powered off on empty battery between 03:58 and 04:29 on 2026-12-17; ping 100% loss and adb No route to host afterward.",
+      "Level and voltage were identical for 7 consecutive samples during the first 3h, then fell sharply; consistent with a fuel gauge that only refreshes on wake and then catches up, not with a true 3h hold plus a load spike. Needs confirmation with dumpsys battery reset.",
+      "Soak started at 72%, not 100%; full-charge runtime is a projection only.",
+      "Sampler cron exhausted its 40-sample budget at 17:56 and stopped collecting."
+    ]
+  },
+  "follow_up": [
+    "Device recharged, booted and reconnected to wireless adb on 2026-12-18; battery was 3% and charging (AC powered, status 2), uptime 89 s.",
+    "Fresh sampler run 2 armed with a 120-sample budget (60 h) to cover charging plus a 48 h unplugged soak.",
+    "Before the next unplug, capture dumpsys batterystats --charged and two /proc/interrupts samples to verify no input/WLAN interrupt storm.",
+    "Start the next unplugged soak at 100%."
+  ],
+  "privacy": "No Wi-Fi password, private network identifier, or device serial recorded.",
+  "battery_checks_after_recharge_2026-12-18": {
+    "captured": "2026-12-18T07:0x CST via wireless adb",
+    "device_state": {
+      "level_pct": 3,
+      "status": "Charging (AC online)",
+      "battery_voltage_mv_rising": [
+        3567,
+        3570,
+        3579,
+        3582,
+        3591
+      ],
+      "charge_current_ma": 865,
+      "charger_voltage_mv": 4872,
+      "temp_c": 24.0,
+      "uptime_s": 163
+    },
+    "low_soc_charging_confirmed": "device accepted charge at 3% and voltage climbed over 60 s; watch level to confirm it crosses 100%",
+    "batterystats_previous_session": {
+      "session_start": "2026-12-15T17:15:40",
+      "time_on_battery": "35h 01m realtime",
+      "uptime_on_battery": "6h 04m (17.3%) -> deep sleep ~82.7%",
+      "estimated_capacity_mah": 2400,
+      "computed_drain_mah": 917,
+      "actual_drain_mah": "2376-2400",
+      "screen_on": "36m 10s (1.7%), 34 wakes",
+      "wifi_on": "100.0% of battery time"
+    },
+    "kernel_wakelocks_top": [
+      {
+        "name": "event0 (mtk-kpd keypad)",
+        "held": "3h 13m 21s",
+        "count": 86622
+      },
+      {
+        "name": "PowerManagerService.WakeLocks",
+        "held": "54m 58s",
+        "count": 217
+      },
+      {
+        "name": "bluetooth_timer",
+        "held": "50m 17s",
+        "count": 5
+      },
+      {
+        "name": "WLAN AHB ISR",
+        "held": "25m 32s",
+        "count": 97118
+      },
+      {
+        "name": "MT662x",
+        "held": "19m 58s",
+        "count": 288659
+      },
+      {
+        "name": "event1 (ACCDET)",
+        "held": "6m 58s",
+        "count": 87618
+      },
+      {
+        "name": "WLAN TX THREAD",
+        "held": "5m 57s",
+        "count": 152886
+      },
+      {
+        "name": "event3 (mtk-tpd)",
+        "held": "5m 57s",
+        "count": 87780
+      },
+      {
+        "name": "event4",
+        "held": "5m 55s",
+        "count": 87702
+      },
+      {
+        "name": "EINT wakelock",
+        "held": "4m 18s",
+        "count": 523
+      }
+    ],
+    "interrupts_sample": {
+      "window_s": 5,
+      "EINT": [
+        214,
+        214
+      ],
+      "mtk-kpd": [
+        0,
+        0
+      ],
+      "verdict": "flat over 5 s; EINT still present, kpd counter 0"
+    },
+    "reading": "interrupt/wakelock load is still concentrated in event0 (3h13m over 6h uptime, 86k wakeups) and the WLAN/MT662x family (288k MT662x, 152k WLAN TX, 97k WLAN AHB ISR) \u2014 the same family identified in the earlier battery diagnosis, not eliminated in v1.0.5."
+  },
+  "changes_for_run2": [
+    "soak clock starts at 100% unplug (first status-4 sample at level 100); charging samples excluded",
+    "sleep % must come from batterystats realtime-vs-uptime deltas, not /proc/uptime; sampler updated",
+    "sampler run2 armed, 120 samples at 30m (60 h) to cover charge + 48 h unplugged",
+    "define the 48h gate criteria precisely (Bob)",
+    "open diagnostic: ~20%/h awake drain and the ~00:21 wake after 3h of 72% plateau; wakelock table on D47 still shows event0 3h13m/86,622, WLAN AHB ISR 97,118, MT662x 288,659, event1 87,618, event3/4 ~87,700 each",
+    "open discrepancy: wifi_sleep_policy live=2 vs m5 SettingsProvider default 0"
+  ],
+  "sleep_measurement_correction": {
+    "withdrawn_claim": "an earlier analysis computed '1-(uptime delta/realtime delta)' from /proc/uptime and concluded the device slept 0.1% of the soak. That is WRONG.",
+    "why": "/proc/uptime on this kernel uses the boottime clock which INCLUDES suspend. Live check on the freshly booted device: /proc/uptime=3277.76 s vs date-btime=3278 s (equal).",
+    "correct_metric": "dumpsys batterystats 'Time on battery': realtime vs uptime (Android uptime excludes deep sleep). Sampler must log those two fields; the up_s column in the CSV cannot measure sleep.",
+    "correct_reading_from_batterystats": "session start 2026-12-15 17:15:40 (D47 kernel booted 15:07): Time on battery 1d 11h 01m realtime, 6h 04m (17.3%) uptime -> 82.7% deep sleep over the session (which includes ~28h of pre-soak idle)."
+  },
+  "discharge_step_profile": {
+    "source": "dumpsys batterystats --charged 'Discharge step durations' (time per 1% band)",
+    "total_session_h": 34.58,
+    "long_plateaus": {
+      "85pct": "13h44m",
+      "84pct": "9h13m",
+      "71pct": "3h35m"
+    },
+    "tail": "72% at 27.43 h cumulative -> 0% at 34.58 h = 7.15 h to burn 72 points",
+    "tail_rate_after_71pct": "about 3.58 h for 71 points, ~1m10s per 1% (~20 pct/h)",
+    "note": "plateaus are consistent with deep sleep; the ~20%/h tail is the awake-drain question; awake time is 6h04m of the session and the tail alone is 3.5h"
+  },
+  "additional_live_facts_2026-12-18": {
+    "input_device_map": {
+      "event0": "mtk-kpd",
+      "event1": "ACCDET",
+      "event2": "hwmdata",
+      "event3": "mtk-tpd",
+      "event4": "mtk-tpd-kpd"
+    },
+    "interrupts_5s_fresh_boot": {
+      "EINT": [
+        214,
+        214
+      ],
+      "mtk-kpd": [
+        0,
+        0
+      ]
+    },
+    "wifi_sleep_policy_live": 2,
+    "wifi_sleep_policy_repo_default": "m5 SettingsProvider def_wifi_sleep_policy=0 (CURRENT-STATUS.md line 12); live Settings.Global reads 2",
+    "kernel": "D47 (series includes D45 kpd phantom storm, D46 WLAN AHB ISR 20ms window, D47 stable MAC); install log 2026-12-15 15:07:45",
+    "installed_boot": "2026-12-15 15:07 -> batterystats session 17:15:40 and soak counts are all on D47"
+  },
+  "watcher_confound_analysis_2026-12-18": {
+    "source": "dumpsys batterystats --history, awake windows reconstructed from +running/-running events (reset 2026-12-15 17:15:40, session 36 h)",
+    "awake_fraction_by_period": {
+      "idle Dec15 17:15 -> Dec16 19:42": "5.8% awake (93 min of 1586 min), 292 short wake windows",
+      "active Dec16 19:42 -> 21:15 (before sampler)": "22.6% awake (21 min of 93 min), 15 wake windows",
+      "sampler running, level flat 21:15 -> 00:42": "57.7% awake (119 min of 207 min), 11 long wake windows (10-30 min each)",
+      "cliff 00:42 -> 04:17": "57.8% awake (124 min of 215 min), 85 short wake windows (~0.7 min each, 1% drop per cycle)"
+    },
+    "sample_alignment": "at 9 of 14 sample instants the device was inside an awake window; 5 of 97 wake windows after sampler start began within 60 s of a sample (median 8.6 min from nearest sample) - the sampler is not the direct trigger of individual wakes, but awake windows became 10-30 min long after the sampler started",
+    "reading": "the 30-min wireless-adb polling is associated with the awake fraction jumping from 5.8% (idle) to ~58%: each adb connect/shell session appears to leave the device awake for ~10-30 min. Caveat: awake fraction alone does not explain the cliff - at the same ~58% awake the drain was 0.6 pct/h before 00:42 and ~48 pct/h during 03:01-04:16, so a second factor (or gauge recalibration) drove the tail.",
+    "action": "run-2 30-min sampler paused (job 4a9f74644d37) to keep the next soak clean; prefer no polling during the soak and read dumpsys batterystats --history afterward (36 h of history used only 21 KB of the 256 KB buffer)."
+  },
+  "v1.0.6_resolution": "spec .specs/bob-v1.0.6-power-soak-spec.md; run classified INVALID_START (72 %) + FAIL-exhaustion; re-run per docs/validation/soak-gate-48h.md"
+}

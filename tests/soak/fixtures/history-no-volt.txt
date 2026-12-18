@@ -1,0 +1,147 @@
+Battery History (1% used, 3KB used of 256KB, 20 strings using 900):
+         0 (10) RESET:TIME: 2026-12-15-17-15-40
+         0 (2) 100 status=not-charging health=good plug=none temp=240 charge=0 +running +wake_lock
++2m10s000ms (2) 100 -running -wake_lock
++40m00s000ms (2) 100 +running +wake_lock=1000:"WifiSuspend"
++42m20s000ms (2) 100 -running -wake_lock
++1h20m00s000ms (2) 100 +running
++1h22m30s000ms (2) 100 -running
++2h00m00s000ms (2) 099 +running
++2h02m36s000ms (2) 099 -running
++2h40m00s000ms (2) 099 +running
++2h42m10s000ms (2) 099 -running
++3h20m00s000ms (2) 098 +running
++3h22m20s000ms (2) 098 -running
++4h00m00s000ms (2) 098 +running
++4h02m30s000ms (2) 098 -running
++4h40m00s000ms (2) 097 +running +wake_lock=1000:"WifiSuspend"
++4h42m36s000ms (2) 097 -running -wake_lock
++5h20m00s000ms (2) 097 +running
++5h22m10s000ms (2) 097 -running
++6h00m00s000ms (2) 096 +running
++6h02m20s000ms (2) 096 -running
++6h40m00s000ms (2) 096 +running
++6h42m30s000ms (2) 096 -running
++7h20m00s000ms (2) 096 +running
++7h22m36s000ms (2) 096 -running
++8h00m00s000ms (2) 095 +running
++8h02m10s000ms (2) 095 -running
++8h40m00s000ms (2) 095 +running +wake_lock=1000:"WifiSuspend"
++8h42m20s000ms (2) 095 -running -wake_lock
++9h20m00s000ms (2) 094 +running
++9h22m30s000ms (2) 094 -running
++10h00m00s000ms (2) 094 +running
++10h02m36s000ms (2) 094 -running
++10h40m00s000ms (2) 093 +running
++10h42m10s000ms (2) 093 -running
++11h20m00s000ms (2) 093 +running
++11h22m20s000ms (2) 093 -running
++12h00m00s000ms (2) 092 +running
++12h02m30s000ms (2) 092 -running
++12h40m00s000ms (2) 092 +running +wake_lock=1000:"WifiSuspend"
++12h42m36s000ms (2) 092 -running -wake_lock
++13h20m00s000ms (2) 092 +running
++13h22m10s000ms (2) 092 -running
++14h00m00s000ms (2) 091 +running
++14h02m20s000ms (2) 091 -running
++14h40m00s000ms (2) 091 +running
++14h42m30s000ms (2) 091 -running
++15h20m00s000ms (2) 090 +running
++15h22m36s000ms (2) 090 -running
++16h00m00s000ms (2) 090 +running
++16h02m10s000ms (2) 090 -running
++16h40m00s000ms (2) 089 +running +wake_lock=1000:"WifiSuspend"
++16h42m20s000ms (2) 089 -running -wake_lock
++17h20m00s000ms (2) 089 +running
++17h22m30s000ms (2) 089 -running
++18h00m00s000ms (2) 088 +running
++18h02m36s000ms (2) 088 -running
++18h40m00s000ms (2) 088 +running
++18h42m10s000ms (2) 088 -running
++19h20m00s000ms (2) 088 +running
++19h22m20s000ms (2) 088 -running
++20h00m00s000ms (2) 087 +running
++20h02m30s000ms (2) 087 -running
++20h40m00s000ms (2) 087 +running +wake_lock=1000:"WifiSuspend"
++20h42m36s000ms (2) 087 -running -wake_lock
++21h20m00s000ms (2) 086 +running
++21h22m10s000ms (2) 086 -running
++22h00m00s000ms (2) 086 +running
++22h02m20s000ms (2) 086 -running
++22h40m00s000ms (2) 085 +running
++22h42m30s000ms (2) 085 -running
++23h20m00s000ms (2) 085 +running
++23h22m36s000ms (2) 085 -running
++1d00h00m00s000ms (2) 084 +running
++1d00h02m10s000ms (2) 084 -running
++1d00h40m00s000ms (2) 084 +running +wake_lock=1000:"WifiSuspend"
++1d00h42m20s000ms (2) 084 -running -wake_lock
++1d01h20m00s000ms (2) 084 +running
++1d01h22m30s000ms (2) 084 -running
++1d02h00m00s000ms (2) 083 +running
++1d02h02m36s000ms (2) 083 -running
++1d02h40m00s000ms (2) 083 +running
++1d02h42m10s000ms (2) 083 -running
++1d03h20m00s000ms (2) 082 +running
++1d03h22m20s000ms (2) 082 -running
++1d04h00m00s000ms (2) 082 +running
++1d04h02m30s000ms (2) 082 -running
++1d04h40m00s000ms (2) 081 +running +wake_lock=1000:"WifiSuspend"
++1d04h42m36s000ms (2) 081 -running -wake_lock
++1d05h20m00s000ms (2) 081 +running
++1d05h22m10s000ms (2) 081 -running
++1d06h00m00s000ms (2) 080 +running
++1d06h02m20s000ms (2) 080 -running
++1d06h40m00s000ms (2) 080 +running
++1d06h42m30s000ms (2) 080 -running
++1d07h20m00s000ms (2) 080 +running
++1d07h22m36s000ms (2) 080 -running
++1d08h00m00s000ms (2) 079 +running
++1d08h02m10s000ms (2) 079 -running
++1d08h40m00s000ms (2) 079 +running +wake_lock=1000:"WifiSuspend"
++1d08h42m20s000ms (2) 079 -running -wake_lock
++1d09h20m00s000ms (2) 078 +running
++1d09h22m30s000ms (2) 078 -running
++1d10h00m00s000ms (2) 078 +running
++1d10h02m36s000ms (2) 078 -running
++1d10h40m00s000ms (2) 077 +running
++1d10h42m10s000ms (2) 077 -running
++1d11h20m00s000ms (2) 077 +running
++1d11h22m20s000ms (2) 077 -running
++1d12h00m00s000ms (2) 076 +running
++1d12h02m30s000ms (2) 076 -running
++1d12h40m00s000ms (2) 076 +running +wake_lock=1000:"WifiSuspend"
++1d12h42m36s000ms (2) 076 -running -wake_lock
++1d13h20m00s000ms (2) 076 +running
++1d13h22m10s000ms (2) 076 -running
++1d14h00m00s000ms (2) 075 +running
++1d14h02m20s000ms (2) 075 -running
++1d14h40m00s000ms (2) 075 +running
++1d14h42m30s000ms (2) 075 -running
++1d15h20m00s000ms (2) 074 +running
++1d15h22m36s000ms (2) 074 -running
++1d16h00m00s000ms (2) 074 +running
++1d16h02m10s000ms (2) 074 -running
++1d16h40m00s000ms (2) 073 +running +wake_lock=1000:"WifiSuspend"
++1d16h42m20s000ms (2) 073 -running -wake_lock
++1d17h20m00s000ms (2) 073 +running
++1d17h22m30s000ms (2) 073 -running
++1d18h00m00s000ms (2) 072 +running
++1d18h02m36s000ms (2) 072 -running
++1d18h40m00s000ms (2) 072 +running
++1d18h42m10s000ms (2) 072 -running
++1d19h20m00s000ms (2) 072 +running
++1d19h22m20s000ms (2) 072 -running
++1d20h00m00s000ms (2) 071 +running
++1d20h02m30s000ms (2) 071 -running
++1d20h40m00s000ms (2) 071 +running +wake_lock=1000:"WifiSuspend"
++1d20h42m36s000ms (2) 071 -running -wake_lock
++1d21h20m00s000ms (2) 070 +running
++1d21h22m10s000ms (2) 070 -running
++1d22h00m00s000ms (2) 070 +running
++1d22h02m20s000ms (2) 070 -running
++1d22h40m00s000ms (2) 069 +running
++1d22h42m30s000ms (2) 069 -running
++1d23h20m00s000ms (2) 069 +running
++1d23h22m36s000ms (2) 069 -running
++2d00h00m00s000ms (2) 068 stats=0:"battery-level"

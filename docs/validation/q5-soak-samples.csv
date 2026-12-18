@@ -1,0 +1,2 @@
+ts_iso,ts_epoch,uptime_s,level_pct,voltage_mv,status,temp_c,wifi,time_on_battery
+2026-12-18T07:53:22-0600,1797602002,3352.00,16,3778,2,24.0,"mWifiInfo SSID: home-net; BSSID: aa:bb:cc:dd:ee:ff; MAC: 02:00:00:00:00:00; Supplicant state: COMPLETED; RSSI: -52; Link speed: 65Mbps; Frequency: 2437MHz; Net ID: 0; Metered hint: false; score: 60","Time on battery: 1d 11h 1m 24s 839ms (97.4%) realtime; 6h 4m 13s 669ms (16.9%) uptime"

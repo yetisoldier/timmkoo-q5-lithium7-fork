@@ -1,0 +1,4 @@
+Battery History (1% used, 3KB used of 256KB, 20 strings using 900):
+         0 (10) RESET:TIME: 2026-12-15-17-15-40
+         0 (2) 100 status=not-charging wifi=SSID: cafe-guest; BSSID: de:ad:be:ef:12:34 +running
++3h30m25s000ms (2) 099 -running

@@ -1,0 +1,506 @@
+"""End-to-end tests for the soak analyzer CLI against the C1 fixtures.
+
+Each test runs the real CLI in a subprocess and asserts on the emitted verdict
+JSON.  The fixtures and their ground truth live under ``tests/soak/fixtures``
+(see its README); this suite pins that documented behaviour without modifying
+the analyzer or the fixtures.
+
+Paths are resolved from this file, not the working directory, so the suite
+passes from the repo root or from anywhere else.  The only writes are into
+``tmp_path``.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+FIXTURES = HERE / "fixtures"
+ANALYZER = HERE / "soak_analyze.py"
+REPO_ROOT = HERE.parent.parent
+RUN1_CSV = REPO_ROOT / "docs" / "validation" / "q5-soak-samples-run1-2026-12-16.csv"
+
+# ISO timestamps in the analyzer output always carry the fixture's UTC offset.
+ISO_FMT = "%Y-%m-%dT%H:%M:%S%z"
+
+
+def _run_cli(*args: object, out: Path | None = None) -> tuple[
+        subprocess.CompletedProcess[str], dict]:
+    """Run the analyzer with ``args``; return its process and parsed verdict.
+
+    The verdict is read from ``out`` when a file was requested (needed by the
+    byte-identity test) and from stdout otherwise.  A REDACT_REQUIRED run still
+    writes JSON before exiting 2, so the payload is available for those tests.
+    """
+    command = [sys.executable, str(ANALYZER), *(str(arg) for arg in args)]
+    if out is not None:
+        command.extend(["--out", str(out)])
+    process = subprocess.run(command, capture_output=True, text=True, check=False)
+    raw = out.read_text(encoding="utf-8") if out is not None and out.exists() else process.stdout
+    payload = json.loads(raw) if raw.strip() else {}
+    return process, payload
+
+
+def _analyze(*args: object) -> dict:
+    """Run a successful (exit 0) analysis and return its verdict JSON."""
+    process, payload = _run_cli(*args)
+    assert process.returncode == 0, process.stderr
+    return payload
+
+
+def test_run1_replay_pin() -> None:
+    """Replay the real run-1 CSV and pin the documented death-bracket verdict."""
+    verdict = _analyze("--csv", RUN1_CSV, "--run-id", "q5-soak-run1")
+
+    assert verdict["run_class"] == "INVALID_START"
+    assert "FAIL-exhaustion" in verdict["run_classes"]
+    assert verdict["start"]["no_reset"] is True
+
+    artifact = verdict["artifact"]
+    assert artifact["rows"] == 41
+    assert (artifact["rows_online"], artifact["rows_offline"],
+            artifact["rows_bad"]) == (14, 27, 0)
+
+    annotations = verdict["annotations"]
+    stalls = annotations["stall_plateaus"]
+    assert any(plateau["n_samples"] == 7 for plateau in stalls), stalls
+
+    cliffs = annotations["cliff_events"]
+    assert any((cliff["level_from"], cliff["level_to"]) == (63, 40)
+               for cliff in cliffs), cliffs
+
+    assert annotations["offline_start_ts"] == "2026-12-17T04:29:48-0600"
+    death = datetime.strptime(annotations["death_estimate_ts"], ISO_FMT)
+    assert (death.hour, death.minute) >= (4, 10)
+    assert (death.hour, death.minute) <= (4, 25)
+
+    window_start = datetime.strptime(annotations["death_window"][0], ISO_FMT)
+    window_end = datetime.strptime(annotations["death_window"][1], ISO_FMT)
+    assert window_start < death < window_end
+
+
+def test_pass_48h() -> None:
+    """The healthy v2 fixture passes P1, P2 and P3."""
+    verdict = _analyze("--csv", FIXTURES / "pass-48h.csv")
+
+    assert verdict["run_class"] == "PASS"
+    assert verdict["p1"]["ok"] is True
+    assert verdict["p2"]["ok"] is True
+    assert verdict["p3"]["status"] == "pass"
+
+
+def test_invalid_start_87() -> None:
+    """A run whose charging phase tops out at 87 % is INVALID_START."""
+    verdict = _analyze("--csv", FIXTURES / "invalid-start-87.csv")
+
+    assert verdict["run_class"] == "INVALID_START"
+    assert "INVALID_START" in verdict["run_classes"]
+    assert verdict["start"]["a_start"] is False
+
+
+def test_missing_grace() -> None:
+    """Without the +30/+60 min grace pulls the run cannot pass P2."""
+    verdict = _analyze("--csv", FIXTURES / "missing-grace.csv")
+
+    assert verdict["run_class"] != "PASS"
+    assert verdict["p2"]["ok"] is False
+    assert verdict["p2"]["count"] == 0
+
+
+def test_clock_diverge() -> None:
+    """A realtime 900 s ahead of wall is the S-START-2 clock divergence."""
+    verdict = _analyze("--csv", FIXTURES / "clock-diverge.csv")
+
+    assert verdict["run_class"] == "INVALID-CLOCK"
+    assert verdict["p1"]["clock_check"] == "invalid"
+    assert verdict["p1"]["divergence_s"] == -900
+
+
+def test_storm_tripwires() -> None:
+    """The event storm fires T-K1 and raises the M-DRAIN warning."""
+    verdict = _analyze("--history", FIXTURES / "history-storm.txt")
+
+    assert verdict["tripwires"]["T-K1"] == "fired"
+    assert verdict["metrics"]["M-DRAIN"]["warn"] is True
+
+    # README ground truth for the same fixture.
+    assert verdict["metrics"]["M-AWAKE"]["value"] == pytest.approx(20.0, abs=0.1)
+    assert verdict["metrics"]["M-AWAKE"]["warn"] is True
+    assert verdict["metrics"]["M-GAUGE"]["warn"] is False
+    assert verdict["tripwires"]["T-W1"] == "clear"
+    assert verdict["tripwires"]["T-G1"] == "clear"
+    assert verdict["tripwires"]["T-HW"] == "insufficient-data"
+    assert verdict["tripwires"]["T-K1b"] == "insufficient-data"
+
+
+def test_gauge_stall_cliff() -> None:
+    """The gauge fixture carries one STALL and three CLIFF events; T-G1 fires."""
+    verdict = _analyze("--history", FIXTURES / "gauge-stall-cliff.txt")
+
+    gauge = verdict["metrics"]["M-GAUGE"]
+    assert gauge["warn"] is True
+    assert len(gauge["stall_events"]) >= 1, gauge
+    assert len(gauge["cliff_events"]) >= 3, gauge
+    assert len(verdict["annotations"]["cliff_events"]) >= 3
+    assert verdict["tripwires"]["T-G1"] == "fired"
+
+    # FX1's RK-9 freshness rule leaves this sparse fixture with one fresh
+    # interval (the trace has no wake windows to split the run), so the sleep
+    # current cannot be a number. The point of the fixture is gauge behaviour.
+    assert verdict["metrics"]["M-SLEEPCUR"]["status"] == "insufficient-data"
+    assert verdict["tripwires"]["T-HW"] == "insufficient-data"
+
+
+def test_privacy_csv() -> None:
+    """A CSV carrying a MAC/IPv4 exits 2 and is classified REDACT_REQUIRED."""
+    process, verdict = _run_cli("--csv", FIXTURES / "privacy-csv.csv")
+
+    assert process.returncode == 2
+    assert verdict["run_class"] == "REDACT_REQUIRED"
+    assert verdict["run_classes"] == ["REDACT_REQUIRED"]
+    assert verdict["privacy_lint"]["ok"] is False
+    kinds = {finding["kind"] for finding in verdict["privacy_lint"]["findings"]}
+    assert {"mac", "ipv4"} <= kinds
+
+
+def test_legacy9_shape() -> None:
+    """The 9-column legacy shape (no batt_realtime_s) passes via anchor-to-last."""
+    verdict = _analyze("--csv", FIXTURES / "legacy9.csv")
+
+    assert verdict["run_class"] == "PASS"
+    assert verdict["p1"]["ok"] is True
+    assert verdict["p2"]["ok"] is True
+    assert verdict["p3"]["status"] == "pass"
+
+
+def test_history_pass_pulls() -> None:
+    """H1 + pull record + H2 cross-check agree on a clean PASS."""
+    verdict = _analyze(
+        "--history", FIXTURES / "history-pass.txt",
+        "--csv", FIXTURES / "history-pass-pulls.csv",
+        "--h2", FIXTURES / "history-pass-h2.txt",
+        "--run-id", "history-pass",
+    )
+
+    assert verdict["run_class"] == "PASS"
+    assert verdict["metrics"]["M-AWAKE"]["value"] == pytest.approx(6.0, abs=0.1)
+    assert verdict["h2"]["crosscheck_ok"] is True
+    assert verdict["tripwires"]["T-K1b"] == "insufficient-data"
+    # The fixture has wake-lock tags but no event-family tag: FX1's D2 fix
+    # means the missing channel is insufficient-data, never a false clear.
+    assert verdict["tripwires"]["T-K1"] == "insufficient-data"
+    assert verdict["tripwires"]["T-G1"] == "clear"
+    assert verdict["tripwires"]["T-W1"] == "insufficient-data"
+
+    per_hour = verdict["history"]["per_hour"]
+    assert len(per_hour) == 48
+    # Ground truth from the generator's deterministic windows: hour 0 holds
+    # 130 s + 140 s = 270 s (7.5 %) and hour 1 holds one 150 s window (4.17 %).
+    assert per_hour[0]["awake_pct"] == pytest.approx(7.5, abs=0.1)
+    assert per_hour[1]["awake_pct"] == pytest.approx(4.17, abs=0.1)
+
+
+def test_sleepcur_numeric_clear() -> None:
+    """The clean history yields a numeric sleep current below the T-HW limit.
+
+    FX3 (N4): the pass fixture's ``volt=`` slope over slept intervals implies
+    ~4.8 mA, so M-SLEEPCUR is a number and T-HW is ``clear`` -- the numeric
+    branch the earlier 47.89 mA fixture left unexercised.
+    """
+    verdict = _analyze(
+        "--history", FIXTURES / "history-pass.txt",
+        "--csv", FIXTURES / "history-pass-pulls.csv",
+        "--h2", FIXTURES / "history-pass-h2.txt",
+        "--run-id", "history-pass",
+    )
+
+    sleepcur = verdict["metrics"]["M-SLEEPCUR"]
+    assert sleepcur.get("status") != "insufficient-data"
+    assert isinstance(sleepcur["value"], (int, float))
+    assert 0.0 <= sleepcur["value"] < 15.0
+    assert verdict["tripwires"]["T-HW"] == "clear"
+    assert verdict["run_class"] == "PASS"
+
+
+def test_tw1_fired() -> None:
+    """A sustained WLAN AHB ISR load fires T-W1."""
+    verdict = _analyze("--history", FIXTURES / "history-wlan-storm.txt")
+
+    assert verdict["tripwires"]["T-W1"] == "fired"
+    assert verdict["history"]["wake_lock_tags"]['1000:"WLAN AHB ISR"']
+
+
+def test_observe_flip() -> None:
+    """A CSV row inside the silent window flips the run to OBSERVE."""
+    verdict = _analyze(
+        "--csv", FIXTURES / "observe-soak-row.csv",
+        "--sidecar-dir", FIXTURES / "observe-sidecars",
+    )
+
+    assert verdict["run_class"] == "OBSERVE"
+    for cell in ("p1", "p2", "p3"):
+        assert verdict[cell]["status"] == "annulled"
+    assert verdict["silence_check"] == "violated"
+    assert verdict["observe_evidence"], "A-SILENCE must record its evidence"
+
+
+@pytest.mark.parametrize(
+    ("legs", "history", "expected_verdict", "expected_fractions"),
+    [
+        ("exp-s1-transient.csv", "history-exp-flip.txt",
+         "sampler_convicted_transient", (5.0, 50.0, 5.0)),
+        ("exp-s1-exonerated.csv", "history-exp-exon.txt",
+         "sampler_exonerated", (10.0, 10.0, 10.0)),
+        ("exp-s1-persistent.csv", "history-exp-persist.txt",
+         "sampler_persistent_contamination", (5.0, 50.0, 50.0)),
+        ("exp-s1-inconclusive.csv", "history-exp-incon.txt",
+         "inconclusive", (5.0, 10.5, 10.5)),
+    ],
+    ids=["transient", "exonerated", "persistent", "inconclusive"],
+)
+def test_exp_s1_four_outcomes(
+        legs: str,
+        history: str,
+        expected_verdict: str,
+        expected_fractions: tuple[float, float, float],
+) -> None:
+    """The four pre-registered EXP-S1 leg shapes map to the four verdicts."""
+    verdict = _analyze(
+        "--exp-s1",
+        "--legs", FIXTURES / legs,
+        "--history", FIXTURES / history,
+    )
+
+    assert verdict["verdict"] == expected_verdict
+    fractions = tuple(
+        verdict["legs"][name]["fraction_pct"] for name in ("A1", "B", "A2")
+    )
+    # G-B7 requires each leg fraction to 0.1 pt; the inconclusive fixture sits
+    # at exactly 10.5 % in B and A2 (above A1 + 5 pt, below 3x A1).
+    assert fractions == pytest.approx(expected_fractions, abs=0.1)
+
+
+def test_history_no_volt() -> None:
+    """Missing voltage tokens degrade only M-SLEEPCUR/T-HW, not the rest."""
+    verdict = _analyze("--history", FIXTURES / "history-no-volt.txt")
+
+    assert verdict["run_class"] == "PASS"
+    assert verdict["metrics"]["M-SLEEPCUR"]["status"] == "insufficient-data"
+    assert verdict["tripwires"]["T-HW"] == "insufficient-data"
+    # No event-family tag in this fixture: T-K1 is insufficient-data, not clear
+    # (FX1 D2). Its absence must never exonerate the known event0 defect.
+    assert verdict["tripwires"]["T-K1"] == "insufficient-data"
+    assert verdict["tripwires"]["T-G1"] == "clear"
+    assert verdict["tripwires"]["T-W1"] == "insufficient-data"
+    assert verdict["tripwires"]["T-K1b"] == "insufficient-data"
+    assert not any(value == "fired" for value in verdict["tripwires"].values())
+
+    # Nothing else degraded: the awake/level shape is unchanged.
+    assert verdict["metrics"]["M-AWAKE"]["value"] == pytest.approx(6.0, abs=0.1)
+    assert verdict["metrics"]["M-AWAKE"]["warn"] is False
+    assert verdict["metrics"]["M-SLEEP"]["warn"] is False
+    assert verdict["metrics"]["M-DRAIN"]["warn"] is False
+    assert verdict["metrics"]["M-GAUGE"]["warn"] is False
+
+
+def test_sparse_volt_insufficient() -> None:
+    """One ``volt=`` token in the whole trace cannot yield a sleep current.
+
+    The RK-9 freshness rule needs two fresh readings per slept interval and at
+    least three such intervals; a trace that logs the channel once must degrade
+    M-SLEEPCUR/T-HW to insufficient-data rather than report 0 mA.
+    """
+    verdict = _analyze("--history", FIXTURES / "history-sparse-volt.txt")
+
+    assert verdict["metrics"]["M-SLEEPCUR"]["status"] == "insufficient-data"
+    assert verdict["tripwires"]["T-HW"] == "insufficient-data"
+    # The sparse voltage channel is the only degradation.
+    assert verdict["metrics"]["M-AWAKE"]["value"] == pytest.approx(6.0, abs=0.1)
+    assert verdict["tripwires"]["T-G1"] == "clear"
+
+
+def test_no_event_tags_k1_insufficient() -> None:
+    """Wake-lock tags without an ``eventN`` tag leave T-K1 insufficient-data."""
+    verdict = _analyze("--history", FIXTURES / "history-pass.txt")
+
+    # history-pass carries +wake_lock tags (WifiSuspend and a synthetic app
+    # tag) but no event-family tag, so the event0 channel is unobserved.
+    assert verdict["history"]["wake_lock_tags"], "fixture must have wake-lock tags"
+    assert verdict["tripwires"]["T-K1"] == "insufficient-data"
+    assert verdict["tripwires"]["T-K1b"] == "insufficient-data"
+
+
+def test_v2_no_pre_t0_rows_invalid(tmp_path: Path) -> None:
+    """A v2 end-window-only CSV has no start evidence: INVALID-START-EVIDENCE."""
+    csv_path = tmp_path / "end-window-only.csv"
+    header = (
+        "ts_iso,ts_epoch,level_pct,voltage_mv,status,temp_c,batt_realtime_s,"
+        "batt_uptime_s,wifi_supplicant,wifi_rssi_dbm,avg_current_raw,"
+        "inst_volt_raw,sampler_connect_s,sampler_note"
+    )
+    rows = [
+        "2026-12-04T00:00:00-0600,1796364000,62,3650,3,27.0,172800,,,,,,,",
+        "2026-12-04T00:30:00-0600,1796365800,62,3648,3,27.0,174600,,,,,,,",
+        "2026-12-04T01:00:00-0600,1796367600,62,3646,3,27.0,176400,,,,,,,",
+        "2026-12-04T02:00:00-0600,1796371200,96,4100,2,29.0,,,,,,,,",
+    ]
+    csv_path.write_text(header + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+    verdict = _analyze("--csv", csv_path)
+
+    assert verdict["start"]["a_start"] is None
+    assert "INVALID-START-EVIDENCE" in verdict["run_classes"]
+    assert any("no charging-phase rows" in reason for reason in verdict["reasons"])
+
+
+def test_split_csv_inputs() -> None:
+    """A repeated ``--csv`` (charging + end-window split) gives the same PASS."""
+    fixture = FIXTURES / "pass-48h.csv"
+
+    single = _analyze("--csv", fixture)
+    split = _analyze("--csv", fixture, "--csv", fixture)
+
+    assert single["run_class"] == split["run_class"] == "PASS"
+    for cell in ("p1", "p2", "p3", "start"):
+        assert split[cell] == single[cell]
+
+
+def test_verdict_sanitizes_app_ids(tmp_path: Path) -> None:
+    """The committed verdict aliases third-party app/uid identifiers."""
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+
+    first_process, _ = _run_cli(
+        "--history", FIXTURES / "history-pass.txt", "--run-id", "sanitize",
+        out=first)
+    second_process, _ = _run_cli(
+        "--history", FIXTURES / "history-pass.txt", "--run-id", "sanitize",
+        out=second)
+
+    assert first_process.returncode == 0, first_process.stderr
+    assert second_process.returncode == 0, second_process.stderr
+    raw = first.read_text(encoding="utf-8")
+    assert "com.example" not in raw
+    assert "<app:" in raw
+    assert "<uid:" in raw
+    # Determinism: the alias numbering depends on first-sighting order only.
+    assert first.read_bytes() == second.read_bytes()
+
+
+def test_ssid_regex_not_bssid() -> None:
+    """The SSID lint finds the planted SSID and no bogus BSSID-derived token."""
+    process, verdict = _run_cli(
+        "--history", FIXTURES / "history-contaminated.txt")
+
+    assert process.returncode == 2
+    ssid_findings = [
+        finding for finding in verdict["privacy_lint"]["findings"]
+        if finding["kind"] == "ssid"
+    ]
+    assert len(ssid_findings) == 1, ssid_findings
+    assert ssid_findings[0]["token"] == "cafe-guest"
+
+
+def test_app_id_lint(tmp_path: Path) -> None:
+    """A non-framework package token in H1 is a REDACT_REQUIRED app_id finding.
+
+    N1: the committed history/sidecar text must not carry third-party package
+    names. ``com.example.*`` and the framework prefixes stay allow-listed.
+    """
+    history = tmp_path / "app-id-history.txt"
+    history.write_text(
+        "Battery History (1% used, 3KB used of 256KB, 20 strings using 900):\n"
+        f"{'0':>10} (10) RESET:TIME: 2026-12-15-17-15-40\n"
+        f"{'0':>10} (2) 100 +running "
+        '+wake_lock=u0a58:"*job*/de.example.podcast/androidx.work.Job"\n'
+        f"{'+1m000ms':>10} (1) 100 -running -wake_lock\n",
+        encoding="utf-8",
+    )
+
+    process, verdict = _run_cli("--history", history)
+
+    assert process.returncode == 2
+    assert verdict["run_class"] == "REDACT_REQUIRED"
+    app_findings = [
+        finding for finding in verdict["privacy_lint"]["findings"]
+        if finding["kind"] == "app_id"
+    ]
+    assert [finding["token"] for finding in app_findings] == ["de.example.podcast"]
+
+
+def test_sustained_6h_boundary(tmp_path: Path) -> None:
+    """A tag burst shorter than the >= 6 h sustained window does not fire T-K1."""
+    def write_history(path: Path, hours: int) -> None:
+        lines = [
+            "Battery History (1% used, 3KB used of 256KB, 20 strings using 900):",
+            f"{'0':>10} (10) RESET:TIME: 2026-12-15-17-15-40",
+        ]
+        for hour in range(hours):
+            start = hour * 3600 + 100
+            end = start + 120
+            lines.append(
+                f"{'+%ds000ms' % start:>10} (2) 100 +running "
+                '+wake_lock=1000:"event0-1234"')
+            lines.append(
+                f"{'+%ds000ms' % end:>10} (1) 100 -running -wake_lock")
+        lines.append(f"{'+43200s000ms':>10} (2) 090 stats=0:\"battery-level\"")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    short = tmp_path / "five-hours.txt"
+    write_history(short, 5)
+    verdict = _analyze("--history", short)
+    assert verdict["tripwires"]["T-K1"] == "clear"
+
+    # Contrast: the same burst held for the full six-hour window does fire.
+    full = tmp_path / "six-hours.txt"
+    write_history(full, 6)
+    assert _analyze("--history", full)["tripwires"]["T-K1"] == "fired"
+
+
+def test_history_privacy() -> None:
+    """A contaminated history exits 2 before any rule is evaluated."""
+    process, verdict = _run_cli("--history", FIXTURES / "history-contaminated.txt")
+
+    assert process.returncode == 2
+    assert verdict["run_class"] == "REDACT_REQUIRED"
+    assert verdict["privacy_lint"]["ok"] is False
+    assert verdict["p1"]["ok"] is None
+    assert all(value == "insufficient-data"
+               for value in verdict["tripwires"].values())
+
+
+def test_garbled_rows_tolerated(tmp_path: Path) -> None:
+    """A non-numeric level/voltage row is counted in rows_bad, never raised."""
+    csv_path = tmp_path / "garbled.csv"
+    csv_path.write_text(
+        "ts_iso,ts_epoch,uptime_s,level_pct,voltage_mv,status,temp_c,wifi\n"
+        "2026-12-02T00:00:00-0600,1796191200,0,100,4200,3,30.0,home-net\n"
+        "2026-12-02T00:30:00-0600,1796193000,0,not-a-level,not-a-volt,3,30.0,home-net\n",
+        encoding="utf-8",
+    )
+
+    process, verdict = _run_cli("--csv", csv_path)
+
+    assert process.returncode == 0, process.stderr
+    assert verdict["artifact"]["rows"] == 2
+    assert verdict["artifact"]["rows_bad"] >= 1
+
+
+def test_determinism(tmp_path: Path) -> None:
+    """Two runs over the same input produce byte-identical JSON."""
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    fixture = FIXTURES / "pass-48h.csv"
+
+    first_process, _ = _run_cli("--csv", fixture, "--run-id", "pass-48h", out=first)
+    second_process, _ = _run_cli("--csv", fixture, "--run-id", "pass-48h", out=second)
+
+    assert first_process.returncode == 0, first_process.stderr
+    assert second_process.returncode == 0, second_process.stderr
+    assert first.read_bytes() == second.read_bytes()

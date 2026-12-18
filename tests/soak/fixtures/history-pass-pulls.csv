@@ -1,0 +1,7 @@
+ts_iso,ts_epoch,level_pct,voltage_mv,status,temp_c,batt_realtime_s,batt_uptime_s,wifi_supplicant,wifi_rssi_dbm,avg_current_raw,inst_volt_raw,sampler_connect_s,sampler_note
+2026-12-01T23:30:00-0600,1796189400,100,4210,2,31.5,,,COMPLETED,-51,,,,reset-performed;header-written
+2026-12-02T00:00:00-0600,1796191200,100,4205,3,31.5,,,COMPLETED,-51,,,,
+2026-12-04T00:00:00-0600,1796364000,68,3700,3,27.0,172800,,COMPLETED,-51,,,,
+2026-12-04T00:30:00-0600,1796365800,68,3698,3,27.0,174600,,COMPLETED,-51,,,,
+2026-12-04T01:00:00-0600,1796367600,68,3696,3,27.0,176400,,COMPLETED,-51,,,,
+2026-12-04T02:00:00-0600,1796371200,96,4100,2,29.0,,,COMPLETED,-51,,,,
