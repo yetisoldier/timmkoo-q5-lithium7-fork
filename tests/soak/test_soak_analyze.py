@@ -26,6 +26,12 @@ ANALYZER = HERE / "soak_analyze.py"
 REPO_ROOT = HERE.parent.parent
 RUN1_CSV = REPO_ROOT / "docs" / "validation" / "q5-soak-samples-run1-2026-12-16.csv"
 
+# Unit-level pins import the analyzer module directly (shared grammar owner of
+# the v1.0.7 duration/H2 repair, spec 12); the CLI subprocess helper below
+# stays the e2e channel.
+sys.path.insert(0, str(HERE))
+import soak_analyze  # noqa: E402  (after the sys.path shim above)
+
 # ISO timestamps in the analyzer output always carry the fixture's UTC offset.
 ISO_FMT = "%Y-%m-%dT%H:%M:%S%z"
 
@@ -504,3 +510,122 @@ def test_determinism(tmp_path: Path) -> None:
     assert first_process.returncode == 0, first_process.stderr
     assert second_process.returncode == 0, second_process.stderr
     assert first.read_bytes() == second.read_bytes()
+
+
+# ---------------------------------------------------------------------------
+# v1.0.7 shared duration/H2 grammar and awake-semantics pins (spec 12).
+# ---------------------------------------------------------------------------
+
+# The real run-2 header line shape (comma clauses, `ms` suffixes): exactly the
+# text that exposed defects 1-3. Numbers: realtime 188400.949 s, uptime
+# 1382.546 s = 0.7 % (the header's own printed share is uptime/realtime).
+_RUN2_H2_LINE = (
+    "  Time on battery: 2d 4h 20m 0s 949ms (100.0%) realtime, "
+    "23m 2s 546ms (0.7%) uptime"
+)
+_RUN2_REALTIME_S = 188400.949
+_RUN2_UPTIME_S = 1382.546
+
+
+def test_parse_h2_comma_separator() -> None:
+    """The real run-2 line (comma clauses) parses both durations (defect 2)."""
+    realtime, uptime = soak_analyze.parse_time_on_battery(_RUN2_H2_LINE)
+    assert realtime == pytest.approx(_RUN2_REALTIME_S, abs=1e-6)
+    assert uptime == pytest.approx(_RUN2_UPTIME_S, abs=1e-6)
+
+    parsed = soak_analyze.parse_h2(_RUN2_H2_LINE)
+    assert parsed["h2_realtime_s"] == pytest.approx(_RUN2_REALTIME_S, abs=1e-6)
+    assert parsed["h2_uptime_s"] == pytest.approx(_RUN2_UPTIME_S, abs=1e-6)
+
+
+def test_parse_h2_semicolon_separator() -> None:
+    """The same durations with the legacy `;` separator parse identically."""
+    legacy_line = _RUN2_H2_LINE.replace(
+        "(100.0%) realtime, ", "(100.0%) realtime; "
+    )
+    realtime, uptime = soak_analyze.parse_time_on_battery(legacy_line)
+    assert realtime == pytest.approx(_RUN2_REALTIME_S, abs=1e-6)
+    assert uptime == pytest.approx(_RUN2_UPTIME_S, abs=1e-6)
+
+
+def test_parse_h2_ms_units() -> None:
+    """Milliseconds are summed as fractions of a second, never as minutes."""
+    line = ("Time on battery: 1d 0h 0m 2s 949ms (100.0%) realtime, "
+            "949ms (0.0%) uptime")
+    realtime, uptime = soak_analyze.parse_time_on_battery(line)
+    # 949 min would be 56940 s; the shared `_H2_DURATION_PART_RE` puts `ms`
+    # first, so 949ms -> 0.949 s.
+    assert realtime == pytest.approx(86400.0 + 2.949, abs=1e-6)
+    assert uptime == pytest.approx(0.949, abs=1e-6)
+
+
+def test_parse_h2_screen_off_excluded() -> None:
+    """Only the first `Time on battery:` line is read, never the screen-off one."""
+    text = (
+        "Statistics since last charge:\n"
+        "  Time on battery: 2d 0h 0m 0s 0ms (100.0%) realtime, "
+        "2h 52m 48s 0ms (6.0%) uptime\n"
+        "  Time on battery screen off: 5d 0h 0m 0s 333ms (100.0%) realtime, "
+        "4d 0h 0m 0s 222ms (80.0%) uptime\n"
+    )
+    realtime, uptime = soak_analyze.parse_time_on_battery(text)
+    assert realtime == pytest.approx(172800.0, abs=1e-6)
+    assert uptime == pytest.approx(10368.0, abs=1e-6)
+
+
+def test_parse_h2_missing_uptime(tmp_path: Path) -> None:
+    """A realtime-only clause keeps uptime `None` and the cross-check `None`."""
+    h2_path = tmp_path / "realtime-only-h2.txt"
+    h2_path.write_text(
+        "Statistics since last charge:\n"
+        "  Time on battery: 2d 0h 0m 0s 0ms (100.0%) realtime\n",
+        encoding="utf-8",
+    )
+    verdict = _analyze(
+        "--history", FIXTURES / "history-pass.txt",
+        "--h2", h2_path,
+        "--run-id", "realtime-only",
+    )
+
+    h2 = verdict["h2"]
+    assert h2["h2_realtime_s"] == pytest.approx(172800.0)
+    assert h2["h2_uptime_s"] is None
+    assert h2["h2_awake_s"] is None
+    assert h2["h2_asleep_s"] is None
+    assert h2["crosscheck_ok"] is None
+    assert not any(r.startswith("H2 cross-check") for r in verdict["reasons"])
+
+
+def test_h2_awake_is_uptime() -> None:
+    """h2_report: awake == uptime; asleep == realtime - uptime (ADR-v107-B)."""
+    report = soak_analyze.h2_report(
+        Path("batterystats-header.txt"),
+        soak_analyze.parse_h2(_RUN2_H2_LINE),
+        1338.5,  # the sliced real-run-2 H1 awake sum
+    )
+
+    assert report["h2_awake_s"] == pytest.approx(_RUN2_UPTIME_S, abs=1e-6)
+    assert report["h2_asleep_s"] == pytest.approx(187018.403, abs=1e-6)
+    # First real-artifact cross-check that ever passes: 44.0 s <= 120 s.
+    assert report["crosscheck_ok"] is True
+    assert report["delta_s"] == pytest.approx(-44.0, abs=0.05)
+
+
+def test_history_pass_h2_corrected_convention() -> None:
+    """The flipped fixture: H2 uptime (awake) equals the H1 awake sum exactly."""
+    verdict = _analyze(
+        "--history", FIXTURES / "history-pass.txt",
+        "--h2", FIXTURES / "history-pass-h2.txt",
+        "--run-id", "history-pass",
+    )
+
+    h2 = verdict["h2"]
+    assert h2["h2_uptime_s"] == pytest.approx(10368.0)
+    assert h2["h2_awake_s"] == pytest.approx(10368.0)
+    assert h2["h2_asleep_s"] == pytest.approx(162432.0)
+    assert h2["h2_realtime_s"] == pytest.approx(172800.0)
+    assert h2["h1_awake_s"] == pytest.approx(10368.0)
+    assert h2["delta_s"] == 0.0
+    assert h2["crosscheck_ok"] is True
+    # The run class is still PASS: the H2 cross-check is annotative either way.
+    assert verdict["run_class"] == "PASS"

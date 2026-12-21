@@ -31,10 +31,24 @@ Stage B3 adds the three remaining channels:
 
 Stage B4 adds `--h2 PATH`, the full `dumpsys batterystats` header from the
 end-window pull. Its `Time on battery:` line yields the whole-run realtime and
-uptime totals; the analyzer cross-checks H1's awake sum against
-`realtime - uptime` (annotative: a mismatch only adds a reason line) and, for a
-legacy CSV shape without `batt_realtime_s`, spends the H2 realtime as the P1
-span. H2 shares the privacy lint.
+uptime totals; the analyzer cross-checks H1's awake sum against H2 `uptime`
+(annotative: a mismatch only adds a reason line) and, for a legacy CSV shape
+without `batt_realtime_s`, spends the H2 realtime as the P1 span. H2 shares the
+privacy lint.
+
+Stage v1.0.7 (soak-gate tooling repair after run 2, spec
+`.specs/bob-v1.0.7-run2-tooling-spec.md`, ADR-v107-A/B/C/D): the `Time on
+battery` duration grammar becomes one shared public function
+(`parse_time_on_battery`, also imported by the canonical sampler
+`tests/soak/pull_v2.py`), the clause separator tolerates both `,` (this ROM,
+run 2) and `;` (older AOSP), and the awake semantics are corrected:
+**uptime is the awake clock** (Android uptime excludes deep sleep), so
+`h2_awake_s = uptime` and `h2_asleep_s = realtime - uptime`; the H1 cross-check
+compares against H2 uptime. v2 P1/P2 candidacy is restricted to on-battery
+rows, and a revival mode (`--revival` + `--death-procedure`/`--late-contact`)
+classifies gate §9 death cases from the revived H1 tail, H2 header and revival
+battery dump. All legacy paths (`evaluate`, EXP-S1, A-SILENCE, the privacy
+lint) are untouched.
 
 Exit codes: 0 verdict produced (PASS/FAIL/OBSERVE/...), 2 REDACT_REQUIRED,
 1 unreadable input or invalid CLI use.
@@ -104,7 +118,7 @@ EXP_INCONCLUSIVE = "inconclusive"
 # ---------------------------------------------------------------------------
 # Stage-B4 constants (spec 4.2 H2, 4.3 M-SLEEP cross-check).
 # ---------------------------------------------------------------------------
-H2_CROSSCHECK_ABS_S = 120.0  # |H1 awake - H2 (realtime - uptime)| <= 2 min
+H2_CROSSCHECK_ABS_S = 120.0  # |H1 awake - H2 uptime (awake)| <= 2 min
 H2_CROSSCHECK_FRACTION = 0.05  # ... or <= 5 % of the H2 awake total
 # "  Time on battery: 1d 11h 1m 24s 839ms (97.4%) realtime; 6h 4m 13s 669ms
 #   (16.9%) uptime" -- the colon directly after "battery" excludes the separate
@@ -112,7 +126,13 @@ H2_CROSSCHECK_FRACTION = 0.05  # ... or <= 5 % of the H2 awake total
 _H2_TIME_ON_BATTERY_RE = re.compile(
     r"^\s*Time\s+on\s+battery:\s*(?P<clauses>.+?)\s*$", re.IGNORECASE
 )
-# "ms" must precede "m" or "839ms" would parse as 839 minutes.
+# Clause separator: this ROM prints "realtime, uptime"; older AOSP prints
+# "realtime; uptime". Both split cleanly; percent parentheses are stripped
+# downstream. The keyword search, not the separator, assigns semantics
+# (spec 5.1; run-2 defect 2).
+_H2_CLAUSE_SPLIT_RE = re.compile(r"[;,]")
+# "ms" must precede "m" or "839ms" would parse as 839 minutes (run-2 defect 1;
+# the single shared grammar owner -- the canonical sampler imports it).
 _H2_DURATION_PART_RE = re.compile(r"(\d+)\s*(ms|d|h|m|s)\b", re.IGNORECASE)
 _H2_PAREN_RE = re.compile(r"\([^)]*\)")
 _H2_UNIT_SECONDS = {"d": 86400.0, "h": 3600.0, "m": 60.0, "s": 1.0,
@@ -1535,21 +1555,23 @@ def _parse_h2_duration(text: str) -> Optional[float]:
                for number, unit in parts)
 
 
-def parse_h2(text: str) -> dict:
-    """Extract ``h2_realtime_s`` / ``h2_uptime_s`` from H2's header.
+def parse_time_on_battery(text: str) -> tuple[Optional[float], Optional[float]]:
+    """First ``Time on battery:`` line in a batterystats dump/header ->
+    ``(realtime_s, uptime_s)``.
 
-    Only the first ``Time on battery:`` line is used. Each ``;``-separated
-    clause is matched on its trailing keyword, so the percent share (or the
-    absence of one) and extra whitespace do not matter. A missing part stays
-    ``None`` rather than aborting: the cross-check is annotative.
+    The single shared implementation of the soak duration grammar; the
+    analyzer's H2 channel and the v2 sampler both consume it (ADR-v107-A).
+    ``uptime`` is the awake clock (Android uptime excludes deep sleep); a
+    missing clause is ``None``. The colon-anchored match never selects the
+    ``Time on battery screen off:`` line.
     """
-    realtime: Optional[float] = None
-    uptime: Optional[float] = None
     for raw in text.splitlines():
         match = _H2_TIME_ON_BATTERY_RE.match(raw)
-        if not match:
+        if match is None:
             continue
-        for clause in match.group("clauses").split(";"):
+        realtime: Optional[float] = None
+        uptime: Optional[float] = None
+        for clause in _H2_CLAUSE_SPLIT_RE.split(match.group("clauses")):
             lowered = clause.lower()
             for keyword in ("realtime", "uptime"):
                 position = lowered.find(keyword)
@@ -1560,7 +1582,17 @@ def parse_h2(text: str) -> dict:
                     realtime = value
                 else:
                     uptime = value
-        break  # the key line is unique; a second copy is not expected
+        return realtime, uptime  # the key line is unique; a second copy is not expected
+    return None, None
+
+
+def parse_h2(text: str) -> dict:
+    """Extract ``h2_realtime_s`` / ``h2_uptime_s`` from H2's header.
+
+    Thin wrapper over the shared grammar (:func:`parse_time_on_battery`); the
+    wrapped shape is what the H2 verdict block and the gate tests consume.
+    """
+    realtime, uptime = parse_time_on_battery(text)
     return {"h2_realtime_s": realtime, "h2_uptime_s": uptime}
 
 
@@ -1568,18 +1600,28 @@ def h2_report(path: Path, parsed: dict,
               h1_awake_s: Optional[float]) -> dict:
     """Assemble the top-level ``h2`` verdict object.
 
-    ``crosscheck_ok`` is ``None`` when either side is unavailable; the caller
-    only appends a reason line on an explicit ``False``.
+    Semantics (ADR-v107-B): ``uptime`` IS the awake clock (Android uptime
+    excludes deep sleep -- the v1.0.6 spec's own run-1 arithmetic and the gate
+    doc's §12 warning box already treat it so); ``realtime - uptime`` is the
+    deep-sleep share, reported as ``h2_asleep_s``. ``crosscheck_ok`` compares
+    H1's awake sum against H2 **uptime**; it is ``None`` when either side is
+    unavailable; the caller only appends a reason line on an explicit
+    ``False``.
     """
     realtime = parsed["h2_realtime_s"]
     uptime = parsed["h2_uptime_s"]
-    awake = (realtime - uptime
-             if realtime is not None and uptime is not None else None)
+    # Float subtraction below would surface noise as "…40299999998"; the
+    # 3-decimal rounding keeps the emitted number clean (as ``h2_awake_s``
+    # has always done).
+    awake = uptime
+    asleep = (realtime - uptime
+              if realtime is not None and uptime is not None else None)
     report = {
         "path": str(path),
         "h2_realtime_s": _out_number(realtime),
         "h2_uptime_s": _out_number(uptime),
         "h2_awake_s": _round(awake, 3),
+        "h2_asleep_s": _round(asleep, 3),
         "h1_awake_s": _out_number(h1_awake_s),
         "delta_s": None,
         "crosscheck_ok": None,
@@ -2290,8 +2332,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--h2", type=Path,
         help="full dumpsys batterystats header from the end-window pull (H2): "
-             "cross-checks H1 awake against realtime minus uptime and supplies "
-             "P1 realtime for a legacy CSV shape")
+             "cross-checks H1 awake against H2 uptime (the awake clock; deep "
+             "sleep is realtime minus uptime) and supplies P1 realtime for a "
+             "legacy CSV shape")
     parser.add_argument("--run-id", help="run identifier (default: input file stem)")
     parser.add_argument("--out", type=Path, help="verdict JSON path (default: stdout)")
     parser.add_argument(
@@ -2448,7 +2491,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 verdict["reasons"].append(
                     "H2 cross-check: H1 awake "
                     f"{_out_number(report['h1_awake_s'])} s vs H2 "
-                    f"realtime-uptime {_out_number(report['h2_awake_s'])} s "
+                    f"uptime (awake) {_out_number(report['h2_awake_s'])} s "
                     f"(delta {_out_number(report['delta_s'])} s; tolerance "
                     f"{H2_CROSSCHECK_ABS_S:.0f} s or "
                     f"{H2_CROSSCHECK_FRACTION * 100:.0f} % of H2 awake)")
@@ -2458,6 +2501,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 "h2_realtime_s": None,
                 "h2_uptime_s": None,
                 "h2_awake_s": None,
+                "h2_asleep_s": None,
                 "h1_awake_s": None,
                 "delta_s": None,
                 "crosscheck_ok": None,

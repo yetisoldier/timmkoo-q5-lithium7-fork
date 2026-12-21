@@ -38,7 +38,7 @@ The two privacy fixtures exit 2.
 | `privacy-csv.csv` | Small legacy 8-column CSV with a planted MAC `de:ad:be:ef:12:34` and IPv4 `203.0.113.9` in the wifi field. | `REDACT_REQUIRED` / `[REDACT_REQUIRED]` (exit 2) | not evaluated | not evaluated | not evaluated | all `insufficient-data`; no rules run | N2 (6) privacy lint |
 | `legacy9.csv` | 9-column shape (`...,wifi,time_on_battery`), 100 % discharging start, sparse 6-hourly rows to 48 h, two grace samples at >= 172800 s, recharge 96 % at the end. Exercises the legacy anchor-to-last span P1 rule (no `batt_realtime_s`). | `PASS` / `[PASS]` | pass, span 180000 s | pass, 4 online samples at/after 48 h | pass, 96 % | all `insufficient-data` | N2 (7) 9-column ingestion |
 | `observe-soak-row.csv` | Healthy v2 run plus exactly one CSV row at t0+86400 s, strictly inside the silent window. Paired with `observe-sidecars/run-header.json` (t0 from the header) and one end-window `<epoch>.txt` sidecar. | `OBSERVE` / `[OBSERVE]`; P1-P3 annulled; silence `violated` by 1 `csv_row` at `2026-12-03T00:00:00-0600` | annulled | annulled | annulled | all `insufficient-data` | N2 (9) OBSERVE / A-SILENCE |
-| `history-pass.txt` + `history-pass-h2.txt` | 48 h healthy history: 72 short wake windows, exactly 6.0 % awake, 1 pt/1.5 h level decay (100 -> 68), 1 mV voltage steps, and one synthetic third-party app/uid wake-lock tag for the sanitizer pin. H2 reads realtime `2d 0h 0m 0s` and uptime `1d 21h 7m 12s` (94.0 %); realtime - uptime = 10368 s equals the H1 awake sum (cross-check pass). | `PASS` / `[PASS]` | pass, span 172800 s | not-evaluated (history-only) | not-evaluated | M-AWAKE 6.0 % (no warn); M-SLEEP 94.0 %; M-SLEEPCUR 4.79 mA (numeric); T-K1 `insufficient-data` (no event-family tag), T-K1b `insufficient-data`, T-W1 `insufficient-data`, T-HW **clear**, T-G1 clear | C1b history pass / FX2 sanitizer / FX3 numeric-clear |
+| `history-pass.txt` + `history-pass-h2.txt` | 48 h healthy history: 72 short wake windows, exactly 6.0 % awake, 1 pt/1.5 h level decay (100 -> 68), 1 mV voltage steps, and one synthetic third-party app/uid wake-lock tag for the sanitizer pin. H2 reads realtime `2d 0h 0m 0s 0ms` and uptime `2h 52m 48s 0ms` (6.0 %) with the ROM's comma separator (amended 2026-12-20, v1.0.7); uptime (2h 52m 48s = 10368 s) IS the awake clock and equals the H1 awake sum (cross-check pass). A `screen off` line with differently-shaped totals sits under the first line and must never be consumed. | `PASS` / `[PASS]` | pass, span 172800 s | not-evaluated (history-only) | not-evaluated | M-AWAKE 6.0 % (no warn); M-SLEEP 94.0 %; M-SLEEPCUR 4.79 mA (numeric); T-K1 `insufficient-data` (no event-family tag), T-K1b `insufficient-data`, T-W1 `insufficient-data`, T-HW **clear**, T-G1 clear | C1b history pass / FX2 sanitizer / FX3 numeric-clear |
 | `history-pass-pulls.csv` | v2 pull record paired with `history-pass.txt`: one 100 % charging row with `sampler_note=reset-performed;header-written`, t0 discharging row, end pull at t0+172800 s (`batt_realtime_s=172800`, wall match), two grace pulls, recharge 96 %. | `PASS` / `[PASS]` | pass, span 172800 s, wall 172800 s, clock pass | pass, 2 pulls (174600/176400 s realtime) | pass, 96 % | all `insufficient-data` (no history channel) | C1b pull record |
 | `history-storm.txt` | 48 h dense awake: 192 windows, 20.0 % awake; `event0-1234` locks held 180 s per window for essentially the whole run, far beyond the >= 6 h sustained window; the first 2 h drain 3 level pt/h against 180 mV/h; WLAN AHB ISR and MT662x tags sit under their limits. | `TRIPWIRE` / `[TRIPWIRE]` | pass, span 172800 s | not-evaluated (history-only) | not-evaluated | M-AWAKE 20.0 % (warn); M-DRAIN warn; M-GAUGE clear; T-K1 **fired**; T-W1 clear (evaluated); T-G1 clear; T-HW/T-K1b `insufficient-data` | C1b event storm / FX1 sustained rule |
 | `history-wlan-storm.txt` | 48 h trace whose first 8 h hold a `WLAN AHB ISR` lock 300 s (5 min) in each hour: 8 flagged hours inside one 8 h span, above the 4 min/hour T-W1 limit. The final event at the 48 h mark keeps P1 valid. | `TRIPWIRE` / `[TRIPWIRE]` | pass, span 172800 s | not-evaluated (history-only) | not-evaluated | M-AWAKE 1.4 %; T-W1 **fired** (8 flagged hours); T-K1/T-K1b/T-HW `insufficient-data`; T-G1 clear | FX3 N4 T-W1-fired |
@@ -61,10 +61,15 @@ does not add any.
 
 * Every history file resets at `2026-12-15-17-15-40-0600` and stays below
   400 lines. Wake-lock tags use only fictional identifiers.
-* The task sketch for the pass H2 line showed `1d 21h 45m` for the 94.0 %
-  uptime; 94.0 % of two days is 162432 s, i.e. `1d 21h 7m 12s`. The generated
-  line uses that correct value so realtime - uptime (10368 s) matches the H1
-  awake total within the analyzer's 120 s / 5 % tolerance.
+* The pass H2 line was rewritten (amended 2026-12-20, v1.0.7): this ROM prints
+  the clauses comma-separated and its `(perc%)` on the `uptime` clause is
+  uptime/realtime, so uptime IS the awake clock. The pre-v1.0.7 line encoded
+  the inverted convention (`1d 21h 7m 12s (94.0%) uptime`, semicolon) so the
+  analyzer's buggy `realtime - uptime` cross-check happened to pass. The
+  generated line now reads `2h 52m 48s 0ms (6.0%) uptime`, comma-separated,
+  so the H1 awake total (10368 s) matches H2 uptime (10368 s) exactly under
+  the corrected semantics, and the `screen off` line below it is never
+  consumed by the colon-anchored parse.
 * `history-storm.txt` and `gauge-stall-cliff.txt` are history-only, so their
   P2/P3 cells stay `not-evaluated`; the fired tripwire is the assertion.
 * FX1 requires an event-family tag before T-K1 can be `clear`; a fixture with
