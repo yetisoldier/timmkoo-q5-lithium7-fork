@@ -60,3 +60,32 @@ with the sliced-run H1 awake 1338.5 gives delta −44.0, `crosscheck_ok: True`.
 Tests run: `env -u PYTHONPATH python3 -m pytest tests/soak -q` → 36 passed.
 Fixture regen confirmed idempotent for all other fixtures (`git diff` shows
 only `history-pass-h2.txt` + `fixtures/README.md` changed).
+
+## M2 — canonical sampler `tests/soak/pull_v2.py` + its tests (§6)
+
+Changes:
+
+- `tests/soak/pull_v2.py` — **new**. The run-2 sampler, sanitized and
+  repaired, committed as the canonical producer (ADR-v107-D): `DEV` read from
+  `Q5_ADB_DEV` (default `<device>:5555`), `ADB` from the environment (default
+  `adb`); the local `parse_time_on_battery`/`secs()` pair **deleted** and
+  replaced by an import of the analyzer's shared grammar via a same-directory
+  `sys.path` shim (pattern documented in the module docstring) so the script
+  executes from any CWD (cron/orchestrator); docstring states the commit-pin
+  protocol (runs pin this file's commit id; per-run copies only for
+  deviations). CSV 14-column contract, sidecar shape and orchestrator shell
+  interface byte-identical to the run-2 behaviour — `endwindow.py` needs no
+  adapter. No local regex left anywhere in the file: one grammar, one test
+  surface.
+- `tests/soak/test_pull_v2.py` — **new**, 3 pins (§12 sampler block):
+  `test_sampler_real_run2_line` (real header line ⇒ (188400.949, 1382.546);
+  also pins that the sampler re-exports the analyzer function object — a
+  reintroduced local copy cannot hide), `test_sampler_ms_not_minutes`
+  (`949ms` ⇒ 0.949 s; `11m 20s 915ms` ⇒ 680.915 s), `test_sampler_semicolon_shape`
+  (legacy `;` tolerance).
+
+Verified: `pytest tests/soak -q` → **39 passed** (29 pre-existing + 7 M1 + 3
+M2). `py_compile` clean; direct execution works from the repo root and from an
+unrelated CWD (usage message, no crash, no adb call before arguments);
+sampler grammar on the real run-2 H2 header ⇒ (188400.949, 1382.546); CSV
+header constant equals the v1.0.6 §4.1 14-column contract.
