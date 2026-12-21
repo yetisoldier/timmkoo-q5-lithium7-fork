@@ -404,3 +404,48 @@ asserts each invariant and aborts on violation. Their deltas are *selections* an
       02:30:03:a1:05:60 for CID 90014a4838473264040503a105605119.
 - Rationale: .specs/bob-m6-stable-mac-spec.md §2–§4 (ADR-m6-CID / ADR-m6-DERIVE /
   ADR-m6-PLACE). Root cause: .specs/hermes-brief-v1.0.3-stable-mac.md.
+
+## D49 (oq-3 gauge calibration: measured ZCV/R-table transplant for the Q5 cell)
+- Problem: the D5-cloned a106 gauge tables mis-shape this cell — run-2 showed a
+  44.6 h 100→93 % plateau, a 92→1 % cliff in 44 min, then 3 h parked at 1 % on a
+  52 h 20 m discharge; structured error up to +35 pt / −26 pt vs measured
+  anchors (Appendix C of the spec).
+- Change: data-only rewrite of the eight FGADC runtime tables in
+  `cust_battery_meter_table.h` with the cell's measured curve — 31
+  time-linearized (t, mV) anchors from soak run 2, all four temperature
+  profiles aligned on the a106 t2 key multiset (75 rows; also fixes upstream's
+  row-misaligned t0..t3 row-wise interpolation and the duplicate-tail div-zero
+  hazard), R-tables rescaled ×0.85 (floor 110 mΩ, row voltages retagged).
+  `cust_battery_meter.h` untouched: Q_MAX_* stays at D4's uniform 2000 pending
+  the CAL-1 measurement decision rule (§6.3).
+- Inputs/verification: anchors `patches/kernel/calibration/q5-zcv-anchors-run2.csv`,
+  generator `build/gen_gauge_tables.py` (§5.6 transform, deterministic),
+  host test `build/test_gauge_tables.py` (the §10.3 contract incl. §10.3-6
+  value-lock re-derivation; runs before the zImage build via `build/88_kernel_delta_gauge.sh`).
+  Wrapper `build/88_kernel_delta_gauge.sh` (tag d49) → `build/75_kernel_delta_coherent_dma.sh`.
+- Invariants asserted by the d49 gate block: §10.3 contract G1–G9 (75 rows/table,
+  identical DOD key multisets, strict voltage decrease, endpoints, thermal
+  envelope, R retag/range, value-lock, NTC + zero buffers untouched, meter
+  defines intact, no delta outside the eight initializers); scope = the board
+  power data header only; zero C-code; defconfig empty; all d47 gates
+  (kpd filter, touch protocol, wifi MAC, D45/D46/D47 greps, jump-label/RODATA,
+  defconfig outcome asserts) re-run green for d49; β-blob parity strings
+  (battery_meter + [FGADC]) asserted present in the built Image.
+- Supersession: retires the D5 verbatim-clone invariant for
+  `cust_battery_meter_table.h` (reason: OQ-3 measured evidence). Noted for any
+  future resurrection of the retired `build/50_kernel_delta.sh` (and the same
+  `cmp` assertions in 60–74): skip its D5 `cmp` for tags ≥ d49 — not implemented
+  now (those scripts are outside the d47/d49 build path). D4's
+  `cust_battery_meter.h` change stands unchanged.
+- Known deviation from spec §10.3-4 (recorded): the literal per-row band
+  "{t0,t1} ≤ t2 ≤ t3 ± 2 mV" is unsatisfiable against Appendix B itself (donor
+  polylines cross at keys 6/46/54/59 and through the knee/tail); the test
+  implements the Appendix-B-true donor envelope (−80..+30 mV) plus the §6.2
+  top-shelf direction (t3 ≥ t2+3, t0/t1 ≤ t2+3 at DOD ≤ 13 — the donor itself
+  crosses at keys 5–6, so a literal "colder never hotter" fails on Appendix B).
+- Rationale cites: .specs/bob-oq3-gauge-spec.md (§3 defect, §5.6 transform, §6
+  delta, §10 implementation); owner decision 2026-12-20 ("the battery percentage
+  is inaccurate"); T-G1 (.specs/bob-v1.0.6-power-soak-spec.md §5.1).
+- Revert criterion: no code-level revert knob needed for a data-only table
+  change — device-level: reflash the v1.0.5 boot.img (§8.2 rollback); source
+  level: drop the last line of `build/kernel-d49.series` → rebuild d47.

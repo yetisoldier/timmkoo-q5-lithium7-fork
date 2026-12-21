@@ -1,0 +1,41 @@
+# Q5 cell ZCV anchors — soak run 2 (revived) batterystats H1 volt= trace,
+# DOD_i = t_i / T_total * 100 per bob-oq3-gauge-spec.md §5.5 (time-linearized
+# discharge, deep-sleep-dominated idle). T_total = on-battery realtime from run-2
+# H2 (2 d 04 h 20 m 00.9 s). dod_pt is the 2-dp display value; the generator
+# recomputes full-precision DOD from t_s/T_total_s. Terminal anchor (31) is the
+# SYSTEM_OFF_VOLTAGE 3400 shutdown crossing read as 3390 mV functional-empty
+# under micro-load. Privacy rule: numbers only, no identifiers.
+# T_total_s=188400.9
+# source: bob-oq3-gauge-spec.md Appendix A (generated from run-2 H1)
+t_s,volt_mv,dod_pt
+0,4230,0.00
+18300,4207,9.71
+35700,4184,18.95
+47400,4163,25.16
+59400,4138,31.53
+70800,4108,37.58
+82500,4076,43.79
+93600,4040,49.68
+105600,4000,56.05
+117000,3959,62.10
+123000,3937,65.29
+123600,3897,65.60
+124500,3858,66.08
+125100,3820,66.40
+126000,3781,66.88
+126900,3744,67.36
+128100,3711,67.99
+128700,3683,68.31
+129900,3658,68.95
+131100,3629,69.59
+132300,3608,70.22
+136500,3587,72.45
+147300,3566,78.18
+155700,3545,82.64
+163800,3523,86.94
+164976,3502,87.57
+170040,3481,90.25
+174031,3460,92.37
+176802,3439,93.84
+184035,3418,97.68
+188400,3390,100.00
