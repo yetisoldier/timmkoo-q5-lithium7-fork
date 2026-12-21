@@ -238,6 +238,15 @@ _HISTORY_RESET_RE = re.compile(r"RESET:TIME:\s*(\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d
 _HISTORY_OFFSET_RE = re.compile(
     r"^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?(?:(\d+)ms)?$"
 )
+# v1.0.7 (spec 5.4): control records the event regex silently skips -- the
+# history carries its own death boundary. Offsets use the same history offset
+# grammar. A `TIME:` record carries the wall clock of the boot it starts:
+# batterystats clocks freeze while the device is powered off, so the frozen
+# offset and the wall time disagree across a power-off by construction.
+_HISTORY_SHUTDOWN_RE = re.compile(r"^\s*(\S+)\s+\(8\)\s+SHUTDOWN\b")
+_HISTORY_START_RE = re.compile(r"^\s*(\S+)\s+\(8\)\s+START\b")
+_HISTORY_TIME_MARK_RE = re.compile(
+    r"^\s*(\S+)\s+\(10\)\s+TIME:\s*(\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2})")
 _EVENT_FAMILY_RE = re.compile(r"event\d+", re.IGNORECASE)
 _STATS_VALUE_RE = re.compile(r'^stats=[^:]*:\"(.*)\"$')
 
@@ -791,11 +800,18 @@ def _parse_reset(raw: str, utc_offset: str) -> Optional[datetime]:
 def parse_history(text: str, utc_offset: str) -> dict:
     """Parse the H1 history text into reset metadata plus sorted events.
 
-    Returns ``{"reset_dt", "reset_ts", "events", "span_s", "notes"}``. A missing
-    or malformed reset is reported as a note; offsets then stand alone.
+    Returns ``{"reset_dt", "reset_ts", "events", "span_s", "control",
+    "notes"}``. A missing or malformed reset is reported as a note; offsets
+    then stand alone. ``control`` (v1.0.7, spec 5.4) surfaces the SHUTDOWN /
+    START / ``TIME:`` control records the event regex skips: ordered offset
+    lists plus ``(offset_s, wall_iso)`` for each ``TIME:`` mark. Multi-boot
+    histories are real; every list is offset-ordered.
     """
     reset_raw: Optional[str] = None
     events: list[HistoryEvent] = []
+    shutdowns: list[float] = []
+    starts: list[float] = []
+    time_marks: list[tuple[float, str]] = []
     notes: list[str] = []
 
     for line in text.splitlines():
@@ -806,6 +822,27 @@ def parse_history(text: str, utc_offset: str) -> dict:
             continue
         match = _HISTORY_EVENT_RE.match(line)
         if not match:
+            shutdown_match = _HISTORY_SHUTDOWN_RE.match(line)
+            if shutdown_match is not None:
+                offset = _parse_offset(shutdown_match.group(1))
+                if offset is not None:
+                    shutdowns.append(offset)
+                continue
+            start_match = _HISTORY_START_RE.match(line)
+            if start_match is not None:
+                offset = _parse_offset(start_match.group(1))
+                if offset is not None:
+                    starts.append(offset)
+                continue
+            time_match = _HISTORY_TIME_MARK_RE.match(line)
+            if time_match is not None:
+                offset = _parse_offset(time_match.group(1))
+                mark = _parse_reset(time_match.group(2), utc_offset)
+                if offset is not None and mark is not None:
+                    # The wall time comes from the record's own literal, not
+                    # from reset + offset: batterystats clocks freeze while
+                    # the device is off (spec 2.1).
+                    time_marks.append((offset, mark.strftime(_ISO_FMT)))
             continue
         offset = _parse_offset(match.group(1))
         if offset is None:
@@ -836,6 +873,11 @@ def parse_history(text: str, utc_offset: str) -> dict:
         "reset_ts": reset_dt.strftime(_ISO_FMT) if reset_dt else None,
         "events": events,
         "span_s": span,
+        "control": {
+            "shutdown_offsets_s": sorted(shutdowns),
+            "start_offsets_s": sorted(starts),
+            "time_marks": sorted(time_marks, key=lambda mark: mark[0]),
+        },
         "notes": notes,
     }
 
@@ -1370,15 +1412,56 @@ def _tripwires(tags: dict, hour_held: dict, hour_wakeups: dict, span: float,
     return tripwires
 
 
-def analyze_history(text: str, history_path: Path,
-                    utc_offset: str) -> tuple[dict, dict, dict, list[str], Optional[int]]:
+def analyze_history(text: str, history_path: Path, utc_offset: str,
+                    slice_at_s: Optional[float] = None
+                    ) -> tuple[dict, dict, dict, list[str], Optional[int]]:
     """Parse and evaluate H1. Returns the verdict ``history`` object, metrics,
-    tripwires, notes and the first observed level (for history-only start)."""
+    tripwires, notes and the first observed level (for history-only start).
+
+    ``slice_at_s`` (v1.0.7, spec 5.4): in revival mode the caller passes the
+    SHUTDOWN control record's offset; events at offsets strictly beyond it are
+    dropped **before** window pairing, so post-revival charging/operator rows
+    cannot pollute the soak metrics, tripwires or the H2 cross-check
+    (F5/ADR-v107-C). ``span_s`` becomes the last kept event offset. When
+    control records exist the verdict gains a ``termination`` object naming
+    the shutdown, the slice, the revival START and the revival wall time (the
+    wall literal of the revival boot's ``TIME:`` record).
+    """
     parsed = parse_history(text, utc_offset)
+    control: dict = parsed["control"]
     events: list[HistoryEvent] = parsed["events"]
     span: float = parsed["span_s"]
     reset_dt: Optional[datetime] = parsed["reset_dt"]
     notes: list[str] = list(parsed["notes"])
+
+    termination: Optional[dict] = None
+    if slice_at_s is not None:
+        dropped = [event for event in events if event.offset_s > slice_at_s]
+        if dropped:
+            events = [event for event in events if event.offset_s <= slice_at_s]
+            span = events[-1].offset_s if events else 0.0
+            notes.append(
+                "history: sliced at +"
+                f"{_out_number(round(slice_at_s, 1))} s on the SHUTDOWN "
+                f"record; {len(dropped)} post-revival event(s) excluded "
+                "from soak metrics")
+        else:
+            span = min(span, slice_at_s) if events else 0.0
+    if control["shutdown_offsets_s"]:
+        shutdown_offset = control["shutdown_offsets_s"][-1]
+        revival_start_offset: Optional[float] = next(
+            (start for start in control["start_offsets_s"]
+             if start > shutdown_offset), None)
+        revival_wall: Optional[str] = next(
+            (wall for mark_offset, wall in control["time_marks"]
+             if revival_start_offset is not None
+             and mark_offset >= revival_start_offset), None)
+        termination = {
+            "shutdown_offset_s": _out_number(shutdown_offset),
+            "sliced_at_s": _out_number(slice_at_s),
+            "revival_start_offset_s": _out_number(revival_start_offset),
+            "revival_wall_ts": revival_wall,
+        }
 
     running, _ = _running_windows(events, span, notes)
     awake = _awake_summary(running, span)
@@ -1463,6 +1546,7 @@ def analyze_history(text: str, history_path: Path,
         "per_hour": per_hour,
         "wake_windows_count": len(running),
         "wake_lock_tags": tags,
+        "termination": termination,
     }
     # Spec 4.2: the verdict is a committed record; scrub app/uid identifiers
     # from tag names and wake reasons after the rules have used the raw tags.
@@ -1883,30 +1967,24 @@ def _v2_grace_row(rows: list[Sample], target_ts: float, after_ts: float,
     return best
 
 
-def evaluate_v2(run_id: str, csv_path: Path, samples: list[Sample], lint: dict,
-                t0: dict, history_span_s: Optional[float] = None,
-                history_reset_ts: Optional[str] = None) -> dict:
-    """End-window verdict for a v2 CSV (header carries ``batt_realtime_s``)."""
-    online = sorted(
-        (sample for sample in samples if sample.online and sample.ts_epoch is not None),
-        key=lambda sample: (sample.ts_epoch, sample.line_no),
-    )
-    reasons: list[str] = []
-    t0_epoch = t0.get("epoch")
-    t0_iso = t0.get("iso")
+def _v2_start_evidence(pre_rows: list[Sample], t0: dict) -> tuple[
+        Optional[str], Optional[float], Optional[bool], list[str]]:
+    """A-START from the charging phase (spec 4.1/4.3, v2): rows at or before
+    t0 whose status is charging/full, plus the last ``reset-performed`` row.
 
-    # A-START is decided on the charging phase: rows at or before unplug whose
-    # status is charging/full, plus the last reset-performed row. The
-    # end-window rows are expected to sit at a low level, so they must never be
-    # used as start evidence (spec 4.1/4.3, v2).
-    pre = ([sample for sample in online if sample.ts_epoch <= t0_epoch]
-           if t0_epoch is not None else [])
+    The end-window rows are expected to sit at a low level, so they must never
+    be used as start evidence. Shared by ``evaluate_v2`` and ``evaluate_revival``
+    (spec 5.6 / ADR-v107-C); extracted verbatim from ``evaluate_v2`` so its
+    behaviour does not change. Returns ``(anchor_ts, anchor_level, a_start,
+    reasons)``.
+    """
+    reasons: list[str] = []
     charging_phase = [
-        sample for sample in pre
+        sample for sample in pre_rows
         if sample.status in (STATUS_CHARGING, 5)  # 5 = BATTERY_STATUS_FULL
     ]
     reset_rows = [
-        sample for sample in pre
+        sample for sample in pre_rows
         if sample.sampler_note and "reset-performed" in sample.sampler_note
     ]
     if reset_rows and reset_rows[-1] not in charging_phase:
@@ -1922,9 +2000,57 @@ def evaluate_v2(run_id: str, csv_path: Path, samples: list[Sample], lint: dict,
                 f"{_out_number(best.level_pct)} % < {ASTART_MIN_LEVEL_PCT} % "
                 "(INVALID_START)")
     else:
-        anchor_ts, anchor_level, a_start = t0_iso, None, None
+        anchor_ts, anchor_level, a_start = t0.get("iso"), None, None
         reasons.append(
             "A-START: no charging-phase rows (ts<=t0) in the supplied CSV(s)")
+    return anchor_ts, anchor_level, a_start, reasons
+
+
+def _v2_p3(online: list[Sample],
+           t0_epoch: Optional[float]) -> tuple[dict, list[str]]:
+    """P3: a post-soak charging row reaches >= 90 % after t0+48 h (spec 4.3).
+
+    Shared by ``evaluate_v2`` and ``evaluate_revival`` (spec 5.6); identical
+    semantics and reason strings. Returns ``(p3, reasons)``.
+    """
+    reasons: list[str] = []
+    p3: dict = {"status": SILENCE_NOT_EVALUATED, "level_pct": None, "ts": None}
+    if t0_epoch is None:
+        reasons.append("P3: t0 unknown (not-evaluated)")
+        return p3, reasons
+    post = [
+        sample for sample in online
+        if sample.ts_epoch > t0_epoch + SOAK_REQUIRED_S
+        and sample.status == STATUS_CHARGING
+        and sample.level_pct is not None
+    ]
+    qualifying = [sample for sample in post
+                  if sample.level_pct >= P3_MIN_LEVEL_PCT]
+    if qualifying:
+        best = max(qualifying, key=lambda sample: sample.level_pct)
+        p3 = {"status": "pass", "level_pct": _out_number(best.level_pct),
+              "ts": best.ts_iso}
+    else:
+        reasons.append("P3: no post-soak charging row at >= 90 % (not-evaluated)")
+    return p3, reasons
+
+
+def evaluate_v2(run_id: str, csv_path: Path, samples: list[Sample], lint: dict,
+                t0: dict, history_span_s: Optional[float] = None,
+                history_reset_ts: Optional[str] = None) -> dict:
+    """End-window verdict for a v2 CSV (header carries ``batt_realtime_s``)."""
+    online = sorted(
+        (sample for sample in samples if sample.online and sample.ts_epoch is not None),
+        key=lambda sample: (sample.ts_epoch, sample.line_no),
+    )
+    reasons: list[str] = []
+    t0_epoch = t0.get("epoch")
+
+    # A-START is decided on the charging phase; see _v2_start_evidence.
+    pre = ([sample for sample in online if sample.ts_epoch <= t0_epoch]
+           if t0_epoch is not None else [])
+    anchor_ts, anchor_level, a_start, start_reasons = _v2_start_evidence(pre, t0)
+    reasons.extend(start_reasons)
     start = {
         "anchor_ts": anchor_ts,
         "anchor_level_pct": _out_number(anchor_level),
@@ -2054,26 +2180,9 @@ def evaluate_v2(run_id: str, csv_path: Path, samples: list[Sample], lint: dict,
                 f"P2: {len(pulls)} of {GRACE_SAMPLES_REQUIRED} grace pulls "
                 "advancing at +30/+60 min (FAIL-stability)")
 
-    # P3: post-soak recharge reaches >= 90 % while charging.
-    p3 = {"status": SILENCE_NOT_EVALUATED, "level_pct": None, "ts": None}
-    if t0_epoch is None:
-        reasons.append("P3: t0 unknown (not-evaluated)")
-    else:
-        post = [
-            sample for sample in online
-            if sample.ts_epoch > t0_epoch + SOAK_REQUIRED_S
-            and sample.status == STATUS_CHARGING
-            and sample.level_pct is not None
-        ]
-        qualifying = [sample for sample in post
-                      if sample.level_pct >= P3_MIN_LEVEL_PCT]
-        if qualifying:
-            best = max(qualifying, key=lambda sample: sample.level_pct)
-            p3 = {"status": "pass", "level_pct": _out_number(best.level_pct),
-                  "ts": best.ts_iso}
-        else:
-            reasons.append("P3: no post-soak charging row at >= 90 % "
-                           "(not-evaluated)")
+    # P3: post-soak recharge reaches >= 90 % while charging (shared block).
+    p3, p3_reasons = _v2_p3(online, t0_epoch)
+    reasons.extend(p3_reasons)
 
     # Precedence (v2): INVALID-CLOCK > INVALID-START-EVIDENCE > INVALID_START >
     # FAIL-exhaustion > FAIL-stability > PASS; INCOMPLETE only when P1 lacks
@@ -2116,6 +2225,380 @@ def evaluate_v2(run_id: str, csv_path: Path, samples: list[Sample], lint: dict,
         "tripwires": {tw: TRIPWIRE_UNEVALUATED for tw in TRIPWIRE_IDS},
         "metrics": _insufficient_metrics(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Stage v1.0.7 -- revival evidence and the §9 classification (spec 5.5/5.6,
+# ADR-v107-C). A death case classifies from the revived history tail, H2
+# header and revival battery dump; a late-contact case from the frozen
+# plug-in realtime and the +30/+60 min answered pulls.
+# ---------------------------------------------------------------------------
+EXHAUSTION_BAND_MAX_PCT = 5      # spec 5.6/9.3: revival at ~0-5 % => exhaustion
+STABILITY_BAND_MIN_PCT = 20      # spec 5.6/9.3: revival > 20 % (+ discontinuity) => stability
+
+# The auto-reset detection band: a realtime drop beyond this (the on-battery
+# clock can only freeze, not fall, while charging) is a charge-full auto-reset
+# between pulls (spec 5.6).
+CHARGE_RESET_DROP_S = 600.0
+# The non-decreasing tolerance for late-contact grace pulls: strict
+# advancement cannot be required while charging, so equal-or-better reads
+# (frozen clock) count as advancing within this slack (spec 5.6).
+LATE_CONTACT_SLACK_S = 60.0
+
+_REVIVAL_INT_FIELDS = {  # subsets of `dumpsys battery` (spec 5.5)
+    "level_pct":  re.compile(r"^\s*level:\s*(\d+)\s*$", re.MULTILINE),
+    "voltage_mv": re.compile(r"^\s*voltage:\s*(\d+)\s*$", re.MULTILINE),
+    "status":     re.compile(r"^\s*status:\s*(\d+)\s*$", re.MULTILINE),
+    "health":     re.compile(r"^\s*health:\s*(\d+)\s*$", re.MULTILINE),
+}
+
+
+def parse_revival(text: str) -> dict:
+    """``dumpsys battery`` capture at first revived contact ->
+    ``{"level_pct": int|None, "voltage_mv": …, "status": …, "health": …}``.
+    Missing fields stay ``None``; the classification documents the fallback
+    (spec 5.5, D1e)."""
+    result: dict[str, Optional[int]] = {}
+    for key, pattern in _REVIVAL_INT_FIELDS.items():
+        match = pattern.search(text)
+        result[key] = int(match.group(1)) if match is not None else None
+    return result
+
+
+def _death_tail(history_object: dict) -> tuple[
+        Optional[float], Optional[int], Optional[str]]:
+    """``(tail_offset_s, tail_level_pct, tail_wall_ts)`` from a sliced history.
+
+    ``tail_offset_s`` is the last kept event offset (the history object's
+    ``span_s``), the tail level is the level at that hour-end readout and the
+    wall time is ``reset + tail offset`` (history reset is local time,
+    DEFAULT_UTC_OFFSET fallback as ever). The revival wall itself comes from
+    the history's ``TIME:`` record, not from this clock (it freezes while off).
+    """
+    tail_offset = history_object.get("span_s")
+    level: Optional[int] = None
+    per_hour = history_object.get("per_hour") or []
+    if per_hour and isinstance(per_hour[-1], dict):
+        level = per_hour[-1].get("level_end")
+    wall: Optional[str] = None
+    reset_ts = history_object.get("reset_ts")
+    if reset_ts is not None and tail_offset is not None:
+        try:
+            reset_dt = datetime.strptime(reset_ts, _ISO_FMT)
+        except ValueError:
+            reset_dt = None
+        if reset_dt is not None:
+            wall = (reset_dt
+                    + timedelta(seconds=tail_offset)).strftime(_ISO_FMT)
+    return tail_offset, level, wall
+
+
+def _boot_discontinuity(control: dict) -> bool:
+    """A START record with no earlier SHUTDOWN in the control list (spec 5.6
+    D1c): a reviving boot not preceded by a recorded clean shutdown."""
+    shutdowns = control.get("shutdown_offsets_s") or []
+    starts = control.get("start_offsets_s") or []
+    return any(
+        not any(shutdown < start for shutdown in shutdowns)
+        for start in starts)
+
+
+def _answered_grace_row(rows: list[Sample], target_ts: float, after_ts: float,
+                        previous_realtime: float,
+                        advancement_annulled: bool
+                        ) -> tuple[Optional[Sample], bool]:
+    """Closest answered row within the +/-10 min grace window (late-contact).
+
+    "Answered" = the sampler produced the row. The realtime-advancement
+    criterion is relaxed to non-decreasing with
+    :data:`LATE_CONTACT_SLACK_S` (the on-battery clock is frozen while
+    charging, spec 5.6/9.5); a realtime drop beyond
+    :data:`CHARGE_RESET_DROP_S` is a charge-full auto-reset between pulls --
+    the row still counts as answered and the drop annuls the advancement
+    criterion for the remaining pulls (answerability still required)."""
+    best: Optional[Sample] = None
+    auto_reset = advancement_annulled
+    for row in rows:
+        if row.ts_epoch is None or row.batt_realtime_s is None:
+            continue
+        if row.ts_epoch <= after_ts:
+            continue
+        if abs(row.ts_epoch - target_ts) > GRACE_TOLERANCE_S:
+            continue
+        if (best is None
+                or abs(row.ts_epoch - target_ts) < abs(best.ts_epoch - target_ts)):
+            best = row
+    if best is not None and not auto_reset:
+        if best.batt_realtime_s < previous_realtime - CHARGE_RESET_DROP_S:
+            auto_reset = True  # charge-full auto-reset between pulls
+    return best, auto_reset
+
+
+def evaluate_revival(
+    run_id: str,
+    csv_path: Optional[Path],
+    samples: list[Sample],
+    lint: dict,
+    t0: dict,
+    *,
+    kind: str,                      # "death" | "late-contact"
+    revival: dict,                  # parse_revival output
+    history_object: dict,           # already sliced when kind == "death"
+    metrics: dict,
+    tripwires: dict,
+    parsed_h2: Optional[dict],
+    notes: list[str],
+) -> dict:
+    """``--death-procedure`` / ``--late-contact`` verdict: gate §9 coded
+    (spec 5.6, ADR-v107-C).
+
+    A death case classifies from the revived history tail, H2 header and
+    revival battery dump -- never from a v2 row's clock comparison. A
+    live CSV row cannot reach the P1 comparison because ``clock_check`` is
+    ``not-evaluated`` by construction; the caller slices the history at the
+    SHUTDOWN boundary in death mode so post-revival CSV content cannot
+    pollute the metrics (F5). Precedence follows gate §5.2 as far as it
+    applies: REDACT_REQUIRED (caller) > OBSERVE (caller) > INVALID_START /
+    INVALID-START-EVIDENCE > FAIL-exhaustion > FAIL-stability > PASS;
+    INVALID-CLOCK cannot occur.
+    """
+    online = sorted(
+        (sample for sample in samples if sample.online and sample.ts_epoch is not None),
+        key=lambda sample: (sample.ts_epoch, sample.line_no),
+    )
+    t0_epoch = t0.get("epoch")
+    reasons: list[str] = list(notes)
+
+    # A-START: the shared charging-phase evidence, identical to the v2 path.
+    pre = ([sample for sample in online if sample.ts_epoch <= t0_epoch]
+           if t0_epoch is not None else [])
+    anchor_ts, anchor_level, a_start, start_reasons = _v2_start_evidence(pre, t0)
+    reasons.extend(start_reasons)
+    start = {
+        "anchor_ts": anchor_ts,
+        "anchor_level_pct": _out_number(anchor_level),
+        "no_reset": history_object.get("reset_ts") is None,
+        "a_start": a_start,
+    }
+
+    # Duration evidence (spec 5.6): the H2 realtime total when --h2 is
+    # supplied (the same role the legacy path assigns to --h2), else the
+    # sliced history tail offset. No wall cross-check is possible across a
+    # power-off: the batterystats clocks stop while the device is off.
+    if parsed_h2 is not None and parsed_h2.get("h2_realtime_s") is not None:
+        span = float(parsed_h2["h2_realtime_s"])
+        evidence = "revived-h2-realtime"
+    else:
+        span = float(history_object.get("span_s") or 0.0)
+        evidence = "history-tail-offset"
+    span_ok = span >= SOAK_REQUIRED_S
+    p1 = {
+        "ok": span_ok, "status": "pass" if span_ok else "fail",
+        "span_s": _out_number(span), "required_s": SOAK_REQUIRED_S,
+        "evidence": evidence, "clock_check": "not-evaluated",
+        "pull_ts": None,
+        "detail": ("no wall cross-check: batterystats clocks stop while the "
+                   "device is powered off, so any row captured after a "
+                   "power-off carries a frozen on-battery realtime and "
+                   "wall-vs-realtime is meaningless (spec 2.1 / 5.6)"),
+    }
+    reasons.append(
+        f"P1: on-battery span {_out_number(span)} s from {evidence} "
+        f"({'within' if span_ok else 'short of'} {SOAK_REQUIRED_S} s; clock "
+        "cross-check not-evaluated)")
+
+    control = history_object.get("control") or {}
+    death: Optional[dict] = None
+    death_window: Optional[list[str]] = None
+    p2: dict
+    kind_class: str
+    if kind == "death":
+        # No live pulls can exist in a death case (spec 5.6).
+        p2 = {"ok": None, "count": 0, "required": GRACE_SAMPLES_REQUIRED,
+              "status": "not-evaluated"}
+        reasons.append(
+            "P2: no live pulls can exist in a death case (not-evaluated)")
+        level = revival.get("level_pct")
+        termination = history_object.get("termination") or {}
+        tail_offset, tail_level, tail_wall = _death_tail(history_object)
+        terminal = {
+            "tail_offset_s": _out_number(tail_offset),
+            "tail_level_pct": _out_number(tail_level),
+            "tail_wall_ts": tail_wall,
+            "shutdown_offset_s": termination.get("shutdown_offset_s"),
+            "revival_start_offset_s": termination.get("revival_start_offset_s"),
+            "revival_wall_ts": termination.get("revival_wall_ts"),
+        }
+        if tail_wall is not None and terminal["revival_wall_ts"] is not None:
+            # §9.3's death window: [last on-battery history event, revival].
+            death_window = [tail_wall, terminal["revival_wall_ts"]]
+        if level is None:
+            # D1e -- evidence-degraded fallback, explicit in reasons.
+            if tail_level == 0 or terminal["shutdown_offset_s"] is not None:
+                kind_class, band = "FAIL-exhaustion", "unknown"
+                reasons.append(
+                    "death classification degraded: revival battery dump "
+                    "unreadable, but the H1 tail shows level 000 or a "
+                    "SHUTDOWN record (FAIL-exhaustion)")
+            else:
+                kind_class, band = "INCOMPLETE", "unknown"
+                reasons.append(
+                    "death classification: the revival battery dump is "
+                    "unreadable and the history tail shows neither level 000 "
+                    "nor a SHUTDOWN record (INCOMPLETE)")
+        elif level <= EXHAUSTION_BAND_MAX_PCT:
+            # D1a -- run 2 (2 %) lands here.
+            kind_class, band = "FAIL-exhaustion", "0-5"
+            reasons.append(
+                f"revival level {level} % within the 0-"
+                f"{EXHAUSTION_BAND_MAX_PCT} % exhaustion band "
+                "(FAIL-exhaustion)")
+        elif level <= STABILITY_BAND_MIN_PCT:
+            # D1b -- §9.3's gap band, closed conservatively (spec 9.3).
+            kind_class, band = "FAIL-exhaustion", "5-20"
+            reasons.append(
+                f"revival level {level} % in the "
+                f"{EXHAUSTION_BAND_MAX_PCT}-{STABILITY_BAND_MIN_PCT} % gap "
+                "band: died before evidence contact; conservative exhaustion "
+                "reading, routed to operator/Bob review (escalation)")
+        else:
+            band = f"{STABILITY_BAND_MIN_PCT}-100"
+            if _boot_discontinuity(control):
+                # D1c -- §9.3's crash-shaped case.
+                kind_class = "FAIL-stability"
+                reasons.append(
+                    f"revival level {level} % > {STABILITY_BAND_MIN_PCT} % "
+                    "with a boot discontinuity (START with no earlier "
+                    "SHUTDOWN): crash-shaped revival is FAIL-stability; "
+                    "collect expdb/last-kmsg evidence (operator work)")
+            else:
+                # D1d -- the contradiction case; escalate.
+                kind_class = "FAIL-stability"
+                reasons.append(
+                    f"revival level {level} % > {STABILITY_BAND_MIN_PCT} % "
+                    "without a discontinuity while the device died before "
+                    "contact: contradicts the exhaustion narrative "
+                    "(FAIL-stability; escalate)")
+        death = {
+            "revival_level_pct": _out_number(level),
+            "revival_voltage_mv": _out_number(revival.get("voltage_mv")),
+            "band": band,
+            "classification": kind_class,
+            # Annotative (gate §5.1): death before P1 -- before evidence
+            # contact -- classifies FAIL-exhaustion regardless of the
+            # distance travelled. This preserves the truth that run 2
+            # outlasted 48 h while still failing the gate: it died and could
+            # never be observed alive.
+            "survived_required_s": span_ok,
+            "duration_evidence_s": _out_number(span),
+            "terminal": terminal,
+        }
+    else:  # late-contact
+        anchor = next(
+            (sample for sample in online
+             if t0_epoch is not None and sample.ts_epoch >= t0_epoch + SOAK_REQUIRED_S),
+            None)
+        pulls: list[Sample] = []
+        advancement_annulled = False
+        if anchor is None:
+            p2 = {"ok": None, "count": 0, "required": GRACE_SAMPLES_REQUIRED,
+                  "window_start_ts": None, "status": "not-evaluated"}
+            reasons.append(
+                "P2: no post-soak contact row to anchor the grace pulls "
+                "(not-evaluated)")
+        else:
+            previous = (anchor.batt_realtime_s
+                        if anchor.batt_realtime_s is not None else 0.0)
+            pull1, advancement_annulled = _answered_grace_row(
+                online, anchor.ts_epoch + GRACE_OFFSET_S, anchor.ts_epoch,
+                previous, advancement_annulled)
+            if pull1 is not None:
+                pull2, advancement_annulled = _answered_grace_row(
+                    online, pull1.ts_epoch + GRACE_OFFSET_S, pull1.ts_epoch,
+                    pull1.batt_realtime_s, advancement_annulled)
+            else:
+                pull2 = None
+            pulls = [row for row in (pull1, pull2) if row is not None]
+            ok = len(pulls) == GRACE_SAMPLES_REQUIRED
+            p2 = {
+                "ok": ok, "count": len(pulls),
+                "required": GRACE_SAMPLES_REQUIRED,
+                "window_start_ts": _format_epoch(
+                    anchor.ts_epoch + GRACE_OFFSET_S),
+                "status": "pass" if ok else "fail",
+                "pulls": [{"ts": row.ts_iso,
+                           "batt_realtime_s": _out_number(row.batt_realtime_s)}
+                          for row in pulls],
+            }
+            if advancement_annulled:
+                reasons.append(
+                    "P2: a charge-full auto-reset was seen between pulls; "
+                    "the realtime-advancement criterion is annulled and only "
+                    "answerability is required (spec 5.6)")
+            if not ok:
+                reasons.append(
+                    f"P2: {len(pulls)} of {GRACE_SAMPLES_REQUIRED} grace "
+                    "pulls answered with non-decreasing realtime at "
+                    "first-contact +30/+60 min (FAIL-stability)")
+        if not span_ok:
+            # Plugged before 48 h -- not a 48 h run (spec 5.6 late-contact).
+            kind_class = "FAIL-exhaustion"
+        elif p2.get("ok") is True:
+            kind_class = "PASS"
+        elif p2.get("ok") is None:
+            kind_class = "INCOMPLETE"
+            reasons.append("P2 could not be evaluated (missing data)")
+        else:
+            kind_class = "FAIL-stability"
+
+    # P3 keeps the evaluate_v2 semantics (charging row >= 90 % after t0+48 h).
+    p3, p3_reasons = _v2_p3(online, t0_epoch)
+    reasons.extend(p3_reasons)
+
+    # Precedence: INVALID_START / INVALID-START-EVIDENCE above the §9 class,
+    # and PASS only when nothing invalidates the run (evaluate_v2 pattern).
+    run_classes: list[str] = []
+    if a_start is None:
+        run_classes.append("INVALID-START-EVIDENCE")
+    elif a_start is False:
+        run_classes.append("INVALID_START")
+    if kind_class == "PASS":
+        if not run_classes:
+            run_classes.append("PASS")
+            reasons.append(
+                "late-contact P1/P2 pass; P3 " + p3["status"]
+                + " (spec 4.3, gate §9.5)")
+        else:  # a PASS was earned but the run is INVALID: the process verdict stands
+            kind_class = run_classes[0]
+    else:
+        run_classes.append(kind_class)
+
+    soak_rows = ([sample for sample in online
+                  if sample.ts_epoch >= t0_epoch + SOAK_REQUIRED_S]
+                 if t0_epoch is not None else [])
+    annotations = {
+        "stall_plateaus": find_stall_plateaus(soak_rows),
+        "cliff_events": find_cliff_events(soak_rows),
+        "offline_start_ts": None,
+        "death_estimate_ts": None,
+        "death_window": death_window,
+    }
+    payload = {
+        "run_id": run_id,
+        "artifact": (_artifact(csv_path, samples) if csv_path is not None else
+                     {"path": None, "rows": len(samples),
+                      "rows_online": sum(1 for s in samples if s.online),
+                      "rows_offline": sum(1 for s in samples
+                                          if not s.online and not s.bad),
+                      "rows_bad": sum(1 for s in samples if s.bad)}),
+        "privacy_lint": lint, "start": start, "p1": p1, "p2": p2, "p3": p3,
+        "annotations": annotations, "run_class": run_classes[0],
+        "run_classes": run_classes, "reasons": reasons,
+        "tripwires": tripwires, "metrics": metrics,
+    }
+    if death is not None:
+        payload["death"] = death
+    return payload
 
 
 # ---------------------------------------------------------------------------
@@ -2363,12 +2846,53 @@ def build_parser() -> argparse.ArgumentParser:
         "--legs", type=Path,
         help="EXP-S1 leg-boundary CSV: leg,start_ts,end_ts (ISO; optional "
              "start_epoch/end_epoch columns)")
+    parser.add_argument(
+        "--revival", type=Path,
+        help="dumpsys battery capture from the first revived contact "
+             "(privacy-linted like every other artifact)")
+    parser.add_argument(
+        "--death-procedure", action="store_true",
+        help="gate §9 death case: classify from the revived H1 tail + "
+             "revival level (requires --revival and --history)")
+    parser.add_argument(
+        "--late-contact", action="store_true",
+        help="gate §9 alive case: the device never died; pulls answer only "
+             "after plug-in, with the on-battery clock frozen during charge "
+             "(requires --revival and --history)")
     return parser
 
 
 def main(argv: Optional[Iterable[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
+
+    # v1.0.7 CLI validation (spec 5.5): --death-procedure/--late-contact are
+    # mutually exclusive and each requires --revival and --history;
+    # --revival without a mode flag is an error (explicit beats inferred --
+    # the operator is attesting to the §9 state).
+    if args.death_procedure and args.late_contact:
+        sys.stderr.write(
+            "soak_analyze: --death-procedure and --late-contact are mutually "
+            "exclusive (spec 5.5)\n")
+        return EXIT_IO
+    revival_mode = ("death" if args.death_procedure
+                    else "late-contact" if args.late_contact else None)
+    if revival_mode is not None:
+        if args.revival is None:
+            sys.stderr.write(
+                "soak_analyze: --death-procedure/--late-contact requires "
+                "--revival <dumpsys battery capture>\n")
+            return EXIT_IO
+        if args.history is None:
+            sys.stderr.write(
+                "soak_analyze: --death-procedure/--late-contact requires "
+                "--history (the classification reads the revived H1 tail)\n")
+            return EXIT_IO
+    elif args.revival is not None:
+        sys.stderr.write(
+            "soak_analyze: --revival requires --death-procedure or "
+            "--late-contact (explicit beats inferred)\n")
+        return EXIT_IO
 
     if args.exp_s1:
         return run_exp_s1(args)
@@ -2384,6 +2908,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     csv_texts: list[str] = []
     history_text: Optional[str] = None
     h2_text: Optional[str] = None
+    revival_text: Optional[str] = None
     for path in csv_paths:
         try:
             csv_texts.append(path.read_text(encoding="utf-8", errors="replace"))
@@ -2395,6 +2920,12 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             history_text = args.history.read_text(encoding="utf-8", errors="replace")
         except OSError as error:
             sys.stderr.write(f"soak_analyze: cannot read {args.history}: {error}\n")
+            return EXIT_IO
+    if args.revival is not None:
+        try:
+            revival_text = args.revival.read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            sys.stderr.write(f"soak_analyze: cannot read {args.revival}: {error}\n")
             return EXIT_IO
     if args.h2 is not None:
         try:
@@ -2412,13 +2943,15 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             return EXIT_IO
         sidecars = load_sidecars(args.sidecar_dir)
 
-    # Lint every raw artifact -- CSV, history, H2 and every sidecar
+    # Lint every raw artifact -- CSV, history, H2, revival and every sidecar
     # body/header -- before any evaluation; contamination short-circuits.
     lint_inputs = [privacy_lint(text) for text in csv_texts]
     if history_text is not None:
         lint_inputs.append(privacy_lint(history_text))
     if h2_text is not None:
         lint_inputs.append(privacy_lint(h2_text))
+    if revival_text is not None:
+        lint_inputs.append(privacy_lint(revival_text))
     if sidecars is not None:
         lint_inputs.extend(privacy_lint(text) for _, text in sidecars.texts)
     lint = _merge_lint(*lint_inputs)
@@ -2450,6 +2983,49 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     if not lint["ok"]:
         verdict = _unevaluated_verdict(
             run_id, csv_path, samples, lint, args.history, reset_ts)
+    elif revival_mode is not None:
+        # v1.0.7 revival mode (spec 5.6): the §9 evaluation. The history is
+        # sliced at the SHUTDOWN boundary in death mode so post-revival
+        # content cannot pollute the soak metrics (F5/ADR-v107-C).
+        control = parsed_history["control"]
+        kind = revival_mode
+        slice_at: Optional[float] = None
+        if kind == "death" and control["shutdown_offsets_s"]:
+            # Multi-boot histories are real: the LAST shutdown bounds the slice.
+            slice_at = control["shutdown_offsets_s"][-1]
+        history_object, metrics, tripwires, notes, first_level = analyze_history(
+            history_text, args.history, utc_offset, slice_at_s=slice_at)
+        metrics["M-SAMPLER"] = _sampler_metric([
+            value for text in csv_texts
+            for value in sampler_connect_values(text)
+        ])
+        # The D1 rules need the control-record state; compact lists are
+        # exposed on the verdict (the offsets also appear in ``termination``).
+        history_object["control"] = {
+            "shutdown_offsets_s": [_out_number(value) for value
+                                   in control["shutdown_offsets_s"]],
+            "start_offsets_s": [_out_number(value) for value
+                                in control["start_offsets_s"]],
+            "time_mark_count": len(control["time_marks"]),
+        }
+        parsed_revival = parse_revival(revival_text) if revival_text is not None else {}
+        verdict = evaluate_revival(
+            run_id, csv_path, samples, lint, t0,
+            kind=kind, revival=parsed_revival, history_object=history_object,
+            metrics=metrics, tripwires=tripwires, parsed_h2=parsed_h2,
+            notes=notes)
+        verdict["history"] = history_object
+        verdict["revival"] = {
+            "mode": kind,
+            "level_pct": _out_number(parsed_revival.get("level_pct")),
+            "voltage_mv": _out_number(parsed_revival.get("voltage_mv")),
+            "status": _out_number(parsed_revival.get("status")),
+            "health": _out_number(parsed_revival.get("health")),
+            "path": str(args.revival),
+        }
+        fired = sorted(key for key, value in tripwires.items() if value == "fired")
+        if fired:
+            verdict["reasons"].append("tripwire(s) fired: " + ", ".join(fired))
     elif history_text is not None:
         history_object, metrics, tripwires, notes, first_level = analyze_history(
             history_text, args.history, utc_offset)

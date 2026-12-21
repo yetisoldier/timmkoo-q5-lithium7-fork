@@ -1,0 +1,5 @@
+ts_iso,ts_epoch,level_pct,voltage_mv,status,temp_c,batt_realtime_s,batt_uptime_s,wifi_supplicant,wifi_rssi_dbm,avg_current_raw,inst_volt_raw,sampler_connect_s,sampler_note
+2026-12-15T15:15:50-0600,1797369350,96,4100,5,24.0,55580.0,4033.0,COMPLETED,-51,751,4225,0.25,charging-phase;policy=0
+2026-12-15T15:45:50-0600,1797371150,98,4150,5,24.0,55580.0,4033.0,COMPLETED,-51,751,4225,0.25,pre-reset-check;policy=0
+2026-12-15T16:15:50-0600,1797372950,99,4200,5,24.0,55580.0,4033.0,COMPLETED,-51,751,4225,0.25,header-written;policy=0
+2026-12-15T16:45:50-0600,1797374750,100,4210,5,24.0,0.0,0.0,COMPLETED,-51,751,4225,0.25,reset-performed;policy=0

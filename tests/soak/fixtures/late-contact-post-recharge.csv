@@ -1,0 +1,5 @@
+ts_iso,ts_epoch,level_pct,voltage_mv,status,temp_c,batt_realtime_s,batt_uptime_s,wifi_supplicant,wifi_rssi_dbm,avg_current_raw,inst_volt_raw,sampler_connect_s,sampler_note
+2026-12-17T18:15:50-0600,1797552950,15,3720,2,24.0,176400.0,10618.0,COMPLETED,-51,751,4225,0.25,plug-in;frozen-realtime
+2026-12-17T18:45:50-0600,1797554750,15,3718,2,24.0,176400.0,10618.0,COMPLETED,-51,751,4225,0.25,grace-1;frozen
+2026-12-17T19:15:50-0600,1797556550,14,3716,2,24.0,176400.0,10618.0,COMPLETED,-51,751,4225,0.25,grace-2;frozen
+2026-12-17T20:15:50-0600,1797560150,96,4100,2,24.0,176400.0,10618.0,COMPLETED,-51,751,4225,0.25,p3-recharge

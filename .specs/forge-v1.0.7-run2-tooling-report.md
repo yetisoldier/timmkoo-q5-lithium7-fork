@@ -119,3 +119,98 @@ and A-SILENCE `clear`.
 
 Verified: `pytest tests/soak -q` → **40 passed** (29 pre-existing untouched
 + 8 combined M1–M3 pins).
+
+## M4 — revival mode: control records, slice, `evaluate_revival`, CLI, fixtures + tests (§5.4–§5.6)
+
+Changes (`tests/soak/soak_analyze.py` + `make_fixtures.py` + fixtures +
+`test_soak_analyze.py`):
+
+- §5.4 history control records: `_HISTORY_SHUTDOWN_RE` / `_HISTORY_START_RE` /
+  `_HISTORY_TIME_MARK_RE`; `parse_history()` now returns
+  `"control": {shutdown_offsets_s, start_offsets_s, time_marks[(offset, wall)]}`
+  (offset-ordered); `TIME:` walls come from the record's own literal —
+  batterystats clocks freeze while the device is off, so offset and wall
+  disagree across a power-off by construction.
+- `analyze_history(..., slice_at_s=None)`: events at offsets strictly beyond
+  the slice drop **before** window pairing; `span_s` = last kept offset; the
+  spec's slice note is recorded; the verdict history object gains
+  `"termination": {shutdown_offset_s, sliced_at_s, revival_start_offset_s,
+  revival_wall_ts} | None` (the revival wall from the revival boot's `TIME:`
+  mark). Non-revival invocations keep `None` on fixture-like histories and
+  gain truthful terminations on real multi-boot ones.
+- §5.5 `parse_revival()` + `_REVIVAL_INT_FIELDS` (level/voltage/status/health,
+  `None` when missing → D1e fallback). CLI gains `--revival / --death-procedure
+  / --late-contact` with `main()` validation: mutually exclusive modes, each
+  requires `--revival` + `--history`, `--revival` without a mode ⇒ exit 1;
+  revival text joins the privacy lint.
+- `_v2_start_evidence()` and `_v2_p3()` extracted from `evaluate_v2()`
+  verbatim (reason strings byte-identical; 40-run suite still green after the
+  refactor, proving neutrality) and shared with the new `evaluate_revival()`.
+- §5.6 `evaluate_revival(...)` with `EXHAUSTION_BAND_MAX_PCT = 5`,
+  `STABILITY_BAND_MIN_PCT = 20`: duration evidence = H2 realtime
+  (`evidence: "revived-h2-realtime"`) else the sliced history tail
+  (`"history-tail-offset"`); `clock_check: "not-evaluated"` **with an
+  explanatory detail**, never invalid/death-signature; death D1a–D1e bands
+  (0-5 / 5-20 / 20-100 / unknown), `_boot_discontinuity` for D1c, survived flag
+  annotative; `death.terminal` per §5.6; `annotations.death_window` =
+  [tail_wall, revival_wall]; late-contact P2 = answered pulls at
+  first-contact +30/+60 (±10 min) with non-decreasing realtime
+  (60 s slack) and the charge-full auto-reset annulment; classes
+  PASS / FAIL-stability / FAIL-exhaustion / INCOMPLETE under the §5.2
+  precedence; INVALID-CLOCK unreachable by construction.
+- Fixtures (regenerated): `death-revival-{history,h2,battery,charging.csv,
+  post-recharge.csv,post-recharge-pending.csv}` +
+  `death-revival-sidecars/run-header.json`, plus the `late-contact-*`
+  analogues — all deterministic, alias-form only, lint-clean.
+- 10 new tests: `test_death_procedure_run2_shape` (full §5.6 pin incl.
+  `death.terminal`, `revival` block, P3 pass vs pending),
+  `test_death_p3_pass_and_pending`, `test_death_procedure_mid_band` (12 % ⇒
+  FAIL-exhaustion + escalation), `test_death_procedure_discontinuity`
+  (START without SHUTDOWN ⇒ FAIL-stability), `test_late_contact_pass`
+  (frozen-realtime grace pulls, no death key), `test_history_slice_at_shutdown`
+  (span 180000.936, 148 events, awake 10368.6, note recorded),
+  `test_control_records_multi_boot` (last shutdown bounds the slice),
+  `test_revival_cli_validation` (5 exit-1 cases incl. conflicting flags),
+  `test_revival_privacy_lint` (exit 2), `test_revival_determinism`.
+
+**Real-artifact verification (the §12 operator step),** run against
+`/home/yetisoldier/q5-soak-run2/` (H1/H2/battery from
+`death-revival/sanitized/`; both CSVs; **no** sidecar dir — the committed §10
+record carries none, so t0 resolves from the history reset):
+
+```sh
+python3 tests/soak/soak_analyze.py \
+    --csv $R/charging-phase.csv --csv $R/post-recharge.csv \
+    --history $R/death-revival/sanitized/batterystats-history.txt  \
+    --h2 $R/death-revival/sanitized/batterystats-header.txt \
+    --revival $R/death-revival/sanitized/battery.txt --death-procedure \
+    --run-id run2-2026-12-18
+```
+
+Every §5.6/§12 expected value reproduces:
+
+| Quantity | Expected (spec) | Observed |
+|---|---|---|
+| run_class / run_classes | FAIL-exhaustion | FAIL-exhaustion / [FAIL-exhaustion] |
+| p1.span_s / evidence | 188400.949 / revived-h2-realtime | 188400.949 / revived-h2-realtime |
+| p1.clock_check | not-evaluated | not-evaluated (with detail) |
+| sliced H1 awake / windows | 1338.5 s / 182 | 1338.5 s / 182 |
+| M-SLEEP / M-AWAKE | 99.29 % / 0.71 % | 99.29 % / 0.71 % |
+| H2 cross-check | \|1338.5 − 1382.546\| = 44.0 s ⇒ true | delta_s −44.0, crosscheck_ok true |
+| T-G1 / others | clear / insufficient-data | clear / insufficient-data |
+| death.band / level | 0-5 / 2 % | 0-5 / 2 % (voltage 3556) |
+| survived_required_s | true | true |
+| terminal | tail 188400.936/000; SHUTDOWN 188400.944; revival 188400.975 → 2026-12-20T19:29:49-0600 / 2026-12-20T21:00:15-0600 | identical |
+| history events | 497 − 47 post-revival = 450 | 450, note "sliced at +188400.9 s … 47 post-revival event(s)" |
+| P3 | not-evaluated (≥ 90 % row pending) | not-evaluated |
+
+Two repeat runs over the real artifacts are byte-identical
+(`/tmp` verify confirmed). `pytest tests/soak -q` → **50 passed** (29
+pre-existing untouched + 21 new).
+
+Implementation choices where the spec left details open (recorded as such,
+not deviations): band strings `"5-20"`/`"20-100"`/`"unknown"` beyond the
+pinned `"0-5"`; D1e's `INCOMPLETE` keeps the existing class enum;
+`history.control` (compact offset lists + time-mark count) is exposed on the
+verdict's history object in revival mode so the D1c discontinuity test has
+data; late-contact's P2 anchor is the first online row at/after t0+48 h.

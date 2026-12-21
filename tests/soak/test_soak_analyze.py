@@ -723,3 +723,321 @@ def test_charging_rows_excluded_from_p1(tmp_path: Path) -> None:
     assert verdict["start"]["a_start"] is True
     assert verdict["t0_source"] == "run-header"
     assert verdict["silence_check"] == "clear"
+
+
+# ---------------------------------------------------------------------------
+# v1.0.7 revival mode (spec 5.4-5.6): history control records, the death
+# slice, --revival/--death-procedure/--late-contact, and the fixture packs.
+# ---------------------------------------------------------------------------
+
+DEATH_PACK = ["--csv", FIXTURES / "death-revival-charging.csv",
+              "--csv", FIXTURES / "death-revival-post-recharge.csv",
+              "--history", FIXTURES / "death-revival-history.txt",
+              "--h2", FIXTURES / "death-revival-h2.txt",
+              "--revival", FIXTURES / "death-revival-battery.txt",
+              "--death-procedure",
+              "--sidecar-dir", FIXTURES / "death-revival-sidecars",
+              "--run-id", "death-revival-fixture"]
+
+LATE_CONTACT_PACK = ["--csv", FIXTURES / "late-contact-charging.csv",
+                     "--csv", FIXTURES / "late-contact-post-recharge.csv",
+                     "--history", FIXTURES / "late-contact-history.txt",
+                     "--h2", FIXTURES / "late-contact-h2.txt",
+                     "--revival", FIXTURES / "late-contact-battery.txt",
+                     "--late-contact",
+                     "--sidecar-dir", FIXTURES / "late-contact-sidecars",
+                     "--run-id", "late-contact-fixture"]
+
+
+def test_death_procedure_run2_shape() -> None:
+    """The death fixture pack classifies FAIL-exhaustion from the revived tail.
+
+    The pack mirrors run 2: revival at 2 % (0-5 % band), H2 as the duration
+    evidence, the H2 cross-check against the *sliced* H1 awake, and P3
+    evaluated separately against the pending and >= 90 % shapes.
+    """
+    verdict = _analyze(*DEATH_PACK)
+
+    assert verdict["run_class"] == "FAIL-exhaustion"
+    assert verdict["run_classes"] == ["FAIL-exhaustion"]
+    # A dead device cannot PASS and INVALID-CLOCK cannot occur by construction.
+    assert "PASS" not in verdict["run_classes"]
+    assert "INVALID-CLOCK" not in verdict["run_classes"]
+
+    death = verdict["death"]
+    assert death["revival_level_pct"] == 2
+    assert death["revival_voltage_mv"] == 3556
+    assert death["band"] == "0-5"
+    assert death["classification"] == "FAIL-exhaustion"
+    assert death["survived_required_s"] is True  # 180000.944 >= 172800 (annotative)
+    assert death["duration_evidence_s"] == pytest.approx(180000.944)
+    assert death["terminal"] == {
+        "tail_offset_s": pytest.approx(180000.936),
+        "tail_level_pct": 0,
+        "tail_wall_ts": "2026-12-17T19:15:40-0600",
+        "shutdown_offset_s": pytest.approx(180000.944),
+        "revival_start_offset_s": pytest.approx(180000.975),
+        "revival_wall_ts": "2026-12-17T19:20:00-0600",
+    }
+    # §9.3's death window: [last on-battery history event, revival START].
+    assert verdict["annotations"]["death_window"] == [
+        "2026-12-17T19:15:40-0600", "2026-12-17T19:20:00-0600"]
+
+    p1 = verdict["p1"]
+    assert p1["ok"] is True
+    assert p1["status"] == "pass"
+    assert p1["span_s"] == pytest.approx(180000.944)
+    assert p1["evidence"] == "revived-h2-realtime"
+    assert p1["clock_check"] == "not-evaluated"
+    assert "no wall cross-check" in p1["detail"]
+    assert verdict["p2"] == {"ok": None, "count": 0, "required": 2,
+                             "status": "not-evaluated"}
+    # The H2 cross-check compares the sliced H1 awake (10368.6) with uptime.
+    assert verdict["h2"]["crosscheck_ok"] is True
+    assert verdict["h2"]["delta_s"] == 0.0
+    assert verdict["revival"] == {
+        "mode": "death", "level_pct": 2, "voltage_mv": 3556, "status": 2,
+        "health": 2, "path": str(FIXTURES / "death-revival-battery.txt"),
+    }
+    assert any("exhaustion band" in reason for reason in verdict["reasons"])
+
+
+def test_death_p3_pass_and_pending() -> None:
+    """P3 pass with the >= 90 % file; not-evaluated with the pending file."""
+    pass_verdict = _analyze(*DEATH_PACK)
+    pending_args = (
+        "--csv", FIXTURES / "death-revival-charging.csv",
+        "--csv", FIXTURES / "death-revival-post-recharge-pending.csv",
+        "--history", FIXTURES / "death-revival-history.txt",
+        "--h2", FIXTURES / "death-revival-h2.txt",
+        "--revival", FIXTURES / "death-revival-battery.txt",
+        "--death-procedure",
+        "--sidecar-dir", FIXTURES / "death-revival-sidecars",
+        "--run-id", "death-revival-fixture",
+    )
+    pending_verdict = _analyze(*pending_args)
+
+    assert pass_verdict["p3"] == {"status": "pass", "level_pct": 96,
+                                  "ts": "2026-12-17T21:20:00-0600"}
+    assert pending_verdict["p3"]["status"] == "not-evaluated"
+    assert pending_verdict["p3"]["level_pct"] is None
+    assert any("P3: no post-soak charging row at >= 90 %"
+               in reason for reason in pending_verdict["reasons"])
+
+
+def test_death_procedure_mid_band(tmp_path: Path) -> None:
+    """Revival at 12 % (5-20 % gap band) conservatively fails exhaustion."""
+    battery = tmp_path / "battery-12pct.txt"
+    battery.write_text(
+        (FIXTURES / "death-revival-battery.txt").read_text(
+            encoding="utf-8").replace("level: 2\n", "level: 12\n"),
+        encoding="utf-8",
+    )
+    verdict = _analyze(
+        "--csv", FIXTURES / "death-revival-charging.csv",
+        "--csv", FIXTURES / "death-revival-post-recharge.csv",
+        "--history", FIXTURES / "death-revival-history.txt",
+        "--h2", FIXTURES / "death-revival-h2.txt",
+        "--revival", battery,
+        "--death-procedure",
+        "--run-id", "death-mid-band",
+    )
+
+    assert verdict["death"]["band"] == "5-20"
+    assert verdict["death"]["classification"] == "FAIL-exhaustion"
+    assert verdict["run_class"] == "FAIL-exhaustion"
+    assert any("gap band" in reason and "escalation" in reason
+               for reason in verdict["reasons"])
+
+
+def test_death_procedure_discontinuity(tmp_path: Path) -> None:
+    """Revival > 20 % with a START lacking an earlier SHUTDOWN: FAIL-stability."""
+    history = tmp_path / "crash-revival-history.txt"
+    history.write_text(
+        "".join(line + "\n" for line in
+                (FIXTURES / "death-revival-history.txt")
+                .read_text(encoding="utf-8").splitlines()
+                if "(8) SHUTDOWN" not in line),
+        encoding="utf-8",
+    )
+    battery = tmp_path / "battery-30pct.txt"
+    battery.write_text(
+        (FIXTURES / "death-revival-battery.txt").read_text(
+            encoding="utf-8").replace("level: 2\n", "level: 30\n"),
+        encoding="utf-8",
+    )
+    verdict = _analyze(
+        "--csv", FIXTURES / "death-revival-charging.csv",
+        "--csv", FIXTURES / "death-revival-post-recharge.csv",
+        "--history", history,
+        "--h2", FIXTURES / "death-revival-h2.txt",
+        "--revival", battery,
+        "--death-procedure",
+        "--run-id", "death-discontinuity",
+    )
+
+    assert verdict["run_class"] == "FAIL-stability"
+    assert "FAIL-stability" in verdict["run_classes"]
+    assert verdict["death"]["classification"] == "FAIL-stability"
+    assert verdict["death"]["band"] == "20-100"
+    assert any("boot discontinuity" in reason for reason in verdict["reasons"])
+
+
+def test_late_contact_pass() -> None:
+    """Alive device, plug at t0+49 h, frozen-realtime grace pulls: PASS."""
+    verdict = _analyze(*LATE_CONTACT_PACK)
+
+    assert verdict["run_class"] == "PASS"
+    assert verdict["run_classes"] == ["PASS"]
+    p1 = verdict["p1"]
+    assert p1["ok"] is True
+    assert p1["evidence"] == "revived-h2-realtime"
+    assert p1["span_s"] == pytest.approx(176400.0)
+    assert p1["clock_check"] == "not-evaluated"
+    p2 = verdict["p2"]
+    assert p2["ok"] is True
+    assert p2["count"] == 2
+    # The on-battery clock is frozen while charging: both grace pulls carry
+    # the plug-in total.
+    assert p2["pulls"] == [
+        {"ts": "2026-12-17T18:45:50-0600", "batt_realtime_s": 176400},
+        {"ts": "2026-12-17T19:15:50-0600", "batt_realtime_s": 176400},
+    ]
+    assert verdict["p3"]["status"] == "pass"
+    assert verdict["h2"]["crosscheck_ok"] is True
+    # The device never died: no control records, no termination, no death.
+    assert verdict["history"]["termination"] is None
+    assert "death" not in verdict
+
+
+def test_history_slice_at_shutdown() -> None:
+    """The death slice keeps the soak metrics out of the post-revival tail."""
+    verdict = _analyze(*DEATH_PACK)
+    history = verdict["history"]
+
+    # The sliced span is the last kept event offset (the stats=shutdown
+    # event), one event before the SHUTDOWN record itself.
+    assert history["span_s"] == pytest.approx(180000.936)
+    assert history["events"] == 148  # 145 soak events + 3 collapse-tail events
+    assert history["wake_windows_count"] == 73  # 72 soak windows + the 000 burst
+    assert history["awake"]["total_s"] == pytest.approx(10368.6)
+    assert history["termination"] == {
+        "shutdown_offset_s": pytest.approx(180000.944),
+        "sliced_at_s": pytest.approx(180000.944),
+        "revival_start_offset_s": pytest.approx(180000.975),
+        "revival_wall_ts": "2026-12-17T19:20:00-0600",
+    }
+    assert any(
+        "history: sliced at +180000.9 s on the SHUTDOWN record; 9 post-revival "
+        "event(s) excluded from soak metrics" in reason
+        for reason in verdict["reasons"])
+
+
+def test_control_records_multi_boot(tmp_path: Path) -> None:
+    """Two SHUTDOWN/START pairs: the LAST shutdown bounds the slice."""
+    history = tmp_path / "multi-boot.txt"
+    history.write_text(
+        "Battery History (0% used, 0KB used of 256KB, 0 strings using 0):\n"
+        f"{'0':>10} (10) RESET:TIME: 2026-12-15-17-15-40\n"
+        f"{'0':>10} (2) 100 +running\n"
+        "+1h00m00s000ms (1) 100 -running\n"
+        "+2h00m00s000ms (8) SHUTDOWN\n"
+        "+2h00m00s050ms (8) START\n"
+        "+2h00m00s050ms (10) TIME: 2026-12-15-19-15-50\n"
+        "+5h00m00s000ms (2) 095 +running\n"
+        "+9h00m00s000ms (8) SHUTDOWN\n"
+        "+9h00m00s050ms (8) START\n"
+        "+9h00m00s050ms (10) TIME: 2026-12-16-02-15-50\n"
+        "+9h30m00s000ms (3) 093 +running\n"
+        "+20h00m00s000ms (1) 093 -running\n",
+        encoding="utf-8",
+    )
+    battery = tmp_path / "battery-low.txt"
+    battery.write_text((FIXTURES / "death-revival-battery.txt").read_text(
+        encoding="utf-8"), encoding="utf-8")
+
+    verdict = _analyze(
+        "--history", history,
+        "--revival", battery,
+        "--death-procedure",
+        "--run-id", "multi-boot",
+    )
+    termination = verdict["history"]["termination"]
+
+    assert termination["shutdown_offset_s"] == pytest.approx(32400.0)
+    assert termination["sliced_at_s"] == pytest.approx(32400.0)
+    assert termination["revival_start_offset_s"] == pytest.approx(32400.05)
+    assert termination["revival_wall_ts"] == "2026-12-16T02:15:50-0600"
+    # The slice drops the post-third-boot events; the span ends at the last
+    # kept event (t0+5 h).
+    assert verdict["history"]["span_s"] == pytest.approx(18000.0)
+    assert any("2 post-revival event(s)" in reason
+               for reason in verdict["reasons"])
+
+
+def test_revival_cli_validation(tmp_path: Path) -> None:
+    """Mode flags require --revival + --history; conflicting uses exit 1."""
+    cases = [
+        ["--death-procedure"],
+        ["--late-contact"],
+        ["--revival", FIXTURES / "death-revival-battery.txt"],
+        ["--death-procedure", "--revival",
+         FIXTURES / "death-revival-battery.txt"],
+        ["--late-contact", "--revival",
+         FIXTURES / "death-revival-battery.txt"],
+    ]
+    for case in cases:
+        process, _ = _run_cli(*case)
+        assert process.returncode == 1, case
+        assert process.stderr, case
+
+    conflicting = _run_cli(
+        "--history", FIXTURES / "death-revival-history.txt",
+        "--revival", FIXTURES / "death-revival-battery.txt",
+        "--death-procedure", "--late-contact",
+    )
+    assert conflicting[0].returncode == 1
+    # --revival without a mode flag is an error even with valid inputs
+    # (explicit beats inferred).
+    orphan = _run_cli(
+        "--history", FIXTURES / "death-revival-history.txt",
+        "--csv", FIXTURES / "death-revival-charging.csv",
+        "--revival", FIXTURES / "death-revival-battery.txt",
+    )
+    assert orphan[0].returncode == 1
+
+
+def test_revival_privacy_lint(tmp_path: Path) -> None:
+    """A contaminated revival dump exits 2 with REDACT_REQUIRED."""
+    battery = tmp_path / "battery-contaminated.txt"
+    battery.write_text(
+        (FIXTURES / "death-revival-battery.txt").read_text(encoding="utf-8")
+        + "  MAC: de:ad:be:ef:12:34\n",
+        encoding="utf-8",
+    )
+    process, verdict = _run_cli(
+        "--history", FIXTURES / "death-revival-history.txt",
+        "--csv", FIXTURES / "death-revival-charging.csv",
+        "--revival", battery,
+        "--death-procedure",
+        "--run-id", "revival-lint",
+    )
+
+    assert process.returncode == 2
+    assert verdict["run_class"] == "REDACT_REQUIRED"
+    assert verdict["privacy_lint"]["ok"] is False
+    assert any(finding["kind"] == "mac"
+               for finding in verdict["privacy_lint"]["findings"])
+
+
+def test_revival_determinism(tmp_path: Path) -> None:
+    """Two revival-mode runs are byte-identical."""
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+
+    first_process, _ = _run_cli(*DEATH_PACK, out=first)
+    second_process, _ = _run_cli(*DEATH_PACK, out=second)
+
+    assert first_process.returncode == 0, first_process.stderr
+    assert second_process.returncode == 0, second_process.stderr
+    assert first.read_bytes() == second.read_bytes()

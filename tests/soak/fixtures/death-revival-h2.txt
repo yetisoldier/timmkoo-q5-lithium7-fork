@@ -1,0 +1,4 @@
+Statistics since last charge:
+  System starts: 1, currently on battery: true
+  Time on battery: 2d 2h 0m 0s 944ms (100.0%) realtime, 2h 52m 48s 600ms (5.8%) uptime
+  Time on battery screen off: 2d 2h 0m 0s 24ms (100.0%) realtime, 2h 52m 48s 600ms (5.8%) uptime

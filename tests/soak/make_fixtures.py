@@ -634,7 +634,205 @@ def main() -> None:
     write_history_sparse_volt()
     write_history_contaminated()
     write_exp_s1()
+    write_death_revival_pack()
+    write_late_contact_pack()
     write_readme()
+
+
+# ---------------------------------------------------------------------------
+# Stage v1.0.7 -- death/revival and late-contact fixture packs (spec 5.4-5.6,
+# 9.1 file 6). They mirror the real run-2 shapes: the death pack ends in a
+# level-000 collapse with (8) SHUTDOWN / (8) START / (10) TIME control records
+# and a post-revival charging tail the soak metrics must slice off; the
+# late-contact pack keeps the device alive with the on-battery clock frozen
+# from plug-in onward. Every value is a literal; no identifiers beyond the
+# documented alias forms.
+# ---------------------------------------------------------------------------
+DEATH_RESET_DT = datetime(2026, 12, 15, 17, 15, 40, tzinfo=ZONE)
+DEATH_RESET_EPOCH = int(DEATH_RESET_DT.timestamp())
+DEATH_PLUG_OFFSET_S = 10  # unplug 10 s after the reset, like run 2
+# Wall instant of the revival boot (the (10) TIME record literal). The
+# batterystats offsets between SHUTDOWN and the post-revival rows advance by
+# fractions of a second only -- clocks are frozen while the device is off --
+# so the wall time comes from the record, by construction.
+DEATH_REVIVAL_WALL = "2026-12-17-19-20-00"
+# Frozen on-battery totals the revived rows carry (batterystats realtime/
+# uptime stop at the death boundary until a charge reset).
+DEATH_REALTIME_S = 180000.9
+DEATH_UPTIME_S = 10368.6
+
+DEATH_TAIL_LINES = [
+    "+2d02h00m00s300ms (3) 000 +running",
+    '+2d02h00m00s339ms (2) 000 stats=0:"battery-level"',
+    '+2d02h00m00s936ms (2) 000 stats=0:"shutdown"',
+]
+DEATH_CONTROL_LINES = [
+    "+2d02h00m00s944ms (8) SHUTDOWN",
+    "+2d02h00m00s975ms (8) START",
+    f"+2d02h00m00s975ms (10) TIME: {DEATH_REVIVAL_WALL}",
+]
+DEATH_POST_REVIVAL_LINES = [
+    "+2d02h00m06s925ms (3) 001 status=charging health=good plug=ac temp=240"
+    " volt=3535 charge=0 +running +plugged +charging",
+    "+2d02h00m19s681ms (2) 001 +audio",
+    '+2d02h00m20s708ms (3) 001 +wake_lock=-1:"screen" +screen brightness=bright',
+    "+2d02h00m22s693ms (2) 001 -audio",
+    '+2d02h00m25s307ms (2) 001 +wifi_running +wifi wifi_suppl=disconn'
+    ' stats=0:"wifi-running"',
+    '+2d02h00m48s488ms (3) 002 stats=0:"battery-level"',
+    "+2d02h00m53s421ms (1) 002 wifi_suppl=associated",
+    "+2d02h00m55s281ms (2) 002 wifi_suppl=completed",
+    '+2d02h01m31s671ms (2) 002 stats=0:"dump"',
+]
+
+LATE_CONTACT_TAIL_LINES = [
+    # Two short wake windows after the 48 h mark, then the last event before
+    # the plug-in freeze at 176400 s (t0+49 h): H1 awake stays 10618 s.
+    "+2d00h15m00s000ms (2) 067 +running",
+    "+2d00h17m10s000ms (2) 067 -running",
+    "+2d00h40m00s000ms (2) 066 volt=3620 +running",
+    "+2d00h42m00s000ms (2) 066 -running",
+    '+2d01h00m00s000ms (2) 066 stats=0:"write"',
+]
+
+
+def _battery_dump(level: int, voltage: int, *, status: int = 2) -> str:
+    """A synthetic `dumpsys battery` capture (the revival-evidence shape)."""
+    return (
+        "Current Battery Service state:\n"
+        "  AC powered: true\n"
+        "  USB powered: false\n"
+        "  Wireless powered: false\n"
+        "  Max charging current: 0\n"
+        "  Max charging voltage: 0\n"
+        "  Charge counter: 0\n"
+        f"  status: {status}\n"
+        "  health: 2\n"
+        "  present: true\n"
+        f"  level: {level}\n"
+        "  scale: 100\n"
+        f"  voltage: {voltage}\n"
+        "  temperature: 240\n"
+        "  technology: Li-ion\n"
+    )
+
+
+def _pack_v2_row(base_epoch: int, offset_s: int, level: int, voltage: int,
+                 status: int, *, realtime: float, uptime: float,
+                 note: str = "") -> list[str]:
+    """One v2 CSV row for a fixture pack (same 14-column contract)."""
+    epoch = base_epoch + offset_s
+    return [
+        _iso(epoch), str(epoch), str(level), str(voltage), str(status),
+        "24.0", f"{realtime:.1f}", f"{uptime:.1f}", "COMPLETED", "-51",
+        "751", "4225", "0.25", note,
+    ]
+
+
+def _pack_charging_rows() -> list[list[str]]:
+    """Pre-run charging phase shared by both packs (A-START evidence)."""
+    base = DEATH_RESET_EPOCH + DEATH_PLUG_OFFSET_S
+    return [
+        _pack_v2_row(base, -7200, 96, 4100, 5, realtime=55580.0,
+                     uptime=4033.0, note="charging-phase;policy=0"),
+        _pack_v2_row(base, -5400, 98, 4150, 5, realtime=55580.0,
+                     uptime=4033.0, note="pre-reset-check;policy=0"),
+        _pack_v2_row(base, -3600, 99, 4200, 5, realtime=55580.0,
+                     uptime=4033.0, note="header-written;policy=0"),
+        _pack_v2_row(base, -1800, 100, 4210, 5, realtime=0.0, uptime=0.0,
+                     note="reset-performed;policy=0"),
+    ]
+
+
+def _pack_sidecars(name: str, run_id: str, extra: str = "") -> None:
+    directory = FIXTURES / f"{name}-sidecars"
+    directory.mkdir(parents=True, exist_ok=True)
+    header = {
+        "t0_unplug_ts": _iso(DEATH_RESET_EPOCH + DEATH_PLUG_OFFSET_S),
+        "run_id": run_id,
+        "policy": 0,
+        "notes": "soak gate synthetic fixture pack; no identifiers" + extra,
+    }
+    _write_text(directory / "run-header.json", json.dumps(header) + "\n")
+
+
+def write_death_revival_pack() -> None:
+    """death-revival-*: soak 48 h + collapse to 000 + SHUTDOWN/START/TIME +
+    a post-revival charging tail (spec 5.4-5.6)."""
+    lines = [HISTORY_HEADER, f"{'0':>10} (10) RESET:TIME: {PASS_RESET}"]
+    for offset_s, level, tokens in _pass_events():
+        lines.append(_history_line(offset_s, level, tokens))
+    lines.extend(DEATH_TAIL_LINES)
+    lines.extend(DEATH_CONTROL_LINES)
+    lines.extend(DEATH_POST_REVIVAL_LINES)
+    _write_text(FIXTURES / "death-revival-history.txt", "\n".join(lines) + "\n")
+    # H2: the revived header. uptime (2h 52m 48.6 s = 10368.6 s) equals the
+    # sliced H1 awake sum exactly; the 944/24 ms realtime pair proves a
+    # screen-off line is never consumed. Comma clauses, like run 2.
+    _write_text(
+        FIXTURES / "death-revival-h2.txt",
+        "Statistics since last charge:\n"
+        "  System starts: 1, currently on battery: true\n"
+        "  Time on battery: 2d 2h 0m 0s 944ms (100.0%) realtime, "
+        "2h 52m 48s 600ms (5.8%) uptime\n"
+        "  Time on battery screen off: 2d 2h 0m 0s 24ms (100.0%) realtime, "
+        "2h 52m 48s 600ms (5.8%) uptime\n",
+    )
+    _write_text(FIXTURES / "death-revival-battery.txt",
+                _battery_dump(2, 3556))
+    _write_csv("death-revival-charging.csv", V2_HEADER, _pack_charging_rows())
+    # Final post-recharge file (with the >= 90 % P3 row) and the pending shape
+    # (sampling still below the threshold). Rows are wall-timestamped from the
+    # revival wall (reset + 2d 2h 4m 20 s); the on-battery total stays frozen.
+    revival_epoch = DEATH_RESET_EPOCH + 180260
+    post_rows = [
+        _pack_v2_row(revival_epoch, 600, 3, 3603, 2, realtime=DEATH_REALTIME_S,
+                     uptime=DEATH_UPTIME_S, note="p3-recharge"),
+        _pack_v2_row(revival_epoch, 780, 5, 3656, 2, realtime=DEATH_REALTIME_S,
+                     uptime=DEATH_UPTIME_S, note="p3-recharge"),
+    ]
+    _write_csv("death-revival-post-recharge-pending.csv", V2_HEADER, post_rows)
+    post_rows.append(
+        _pack_v2_row(revival_epoch, 7200, 96, 4100, 2, realtime=DEATH_REALTIME_S,
+                     uptime=DEATH_UPTIME_S, note="p3-recharge"))
+    _write_csv("death-revival-post-recharge.csv", V2_HEADER, post_rows)
+    _pack_sidecars("death-revival", "death-revival-fixture")
+
+
+def write_late_contact_pack() -> None:
+    """late-contact-*: the device was alive at the operator's return; the
+    on-battery clock froze at plug-in and the +30/+60 min pulls still answer."""
+    lines = [HISTORY_HEADER, f"{'0':>10} (10) RESET:TIME: {PASS_RESET}"]
+    for offset_s, level, tokens in _pass_events():
+        lines.append(_history_line(offset_s, level, tokens))
+    lines.extend(LATE_CONTACT_TAIL_LINES)
+    _write_text(FIXTURES / "late-contact-history.txt", "\n".join(lines) + "\n")
+    # H2: the plugged-in pull freezes realtime at 176400 s (t0+49 h); uptime
+    # 10618 s = the H1 awake sum exactly (10368 + 130 + 120).
+    _write_text(
+        FIXTURES / "late-contact-h2.txt",
+        "Statistics since last charge:\n"
+        "  System starts: 0, currently on battery: false\n"
+        "  Time on battery: 2d 1h 0m 0s 0ms (100.0%) realtime, "
+        "2h 56m 58s 0ms (6.0%) uptime\n",
+    )
+    _write_text(FIXTURES / "late-contact-battery.txt", _battery_dump(15, 3720))
+    _write_csv("late-contact-charging.csv", V2_HEADER, _pack_charging_rows())
+    base = DEATH_RESET_EPOCH + DEATH_PLUG_OFFSET_S
+    # Post-soak contact: plug-in row, two grace pulls (realtime frozen --
+    # non-decreasing within the 60 s slack), then the P3 recharge row.
+    rows = [
+        _pack_v2_row(base, 176400, 15, 3720, 2, realtime=176400.0,
+                     uptime=10618.0, note="plug-in;frozen-realtime"),
+        _pack_v2_row(base, 178200, 15, 3718, 2, realtime=176400.0,
+                     uptime=10618.0, note="grace-1;frozen"),
+        _pack_v2_row(base, 180000, 14, 3716, 2, realtime=176400.0,
+                     uptime=10618.0, note="grace-2;frozen"),
+        _pack_v2_row(base, 183600, 96, 4100, 2, realtime=176400.0,
+                     uptime=10618.0, note="p3-recharge"),
+    ]
+    _write_csv("late-contact-post-recharge.csv", V2_HEADER, rows)
+    _pack_sidecars("late-contact", "late-contact-fixture")
 
 
 
