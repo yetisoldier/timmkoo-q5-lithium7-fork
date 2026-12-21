@@ -89,3 +89,33 @@ M2). `py_compile` clean; direct execution works from the repo root and from an
 unrelated CWD (usage message, no crash, no adb call before arguments);
 sampler grammar on the real run-2 H2 header ⇒ (188400.949, 1382.546); CSV
 header constant equals the v1.0.6 §4.1 14-column contract.
+
+## M3 — v2 on-battery-only P1/P2 eligibility + defect-4 regression pin (§5.3)
+
+Changes (`tests/soak/soak_analyze.py`):
+
+- New module constant `_ON_BATTERY_STATUSES = DISCHARGE_STATUSES` (with the
+  §5.3 rationale comment) and `_on_battery_row(sample)` implementing the spec
+  predicate verbatim.
+- `evaluate_v2()` P1 candidate selection gains `and _on_battery_row(row)`;
+  `_v2_grace_row()` skips non-on-battery rows first. Charging (status 2) and
+  full (status 5) rows can no longer reach the P1 clock comparison or P2
+  candidacy in any shape; P3 still sees them exactly as before (P3 code path
+  untouched).
+- Deliberate non-change per §5.3: the legacy `evaluate()` P2 rule is
+  untouched (run-1 regression pins prove invariance).
+
+New test in `test_soak_analyze.py` (1 pin): `test_charging_rows_excluded_from_p1`
+— the exact run-2 shape rebuilt deterministically in tmp (charging-phase rows
+with the 55580.0 s pre-reset realtime, the reset-performed row, then status-2
+post-recharge rows carrying the known-corrupt 245340.0/34142.0 cells per
+spec 9.2), two `--csv` files + t0 from a sidecar `run-header.json`, **no
+`--revival`**. Asserts: `INVALID-CLOCK` absent (the defect-4 regression),
+`run_class == "FAIL-exhaustion"`, `p1.ok False`, `p1.clock_check "no-pull"`,
+the "no end-window row at or after t0+48 h (FAIL-exhaustion)" reason, P2
+untouched (`ok None`, `not-evaluated`), P3 not-evaluated with its charging-row
+reason, A-START still true from the charging phase, `t0_source "run-header"`,
+and A-SILENCE `clear`.
+
+Verified: `pytest tests/soak -q` → **40 passed** (29 pre-existing untouched
++ 8 combined M1–M3 pins).

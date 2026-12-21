@@ -1850,11 +1850,25 @@ def _apply_observe(verdict: dict, silence: dict) -> None:
 # ---------------------------------------------------------------------------
 # Stage B3 -- v2 end-window P1/P2/P3 (spec 4.2/4.3, S-START-2 cross-check).
 # ---------------------------------------------------------------------------
+# A v2 P1/P2 candidate must have been captured on battery. Charging rows are
+# P3 evidence; their batt_realtime_s is frozen at plug-in and stops advancing
+# entirely across a power-off, so they can never carry the S-START-2 clock
+# comparison (run-2 defect 4's structural half, ADR-v107-C / spec 5.3).
+_ON_BATTERY_STATUSES = DISCHARGE_STATUSES  # {3 discharging, 4 not charging}
+
+
+def _on_battery_row(sample: Sample) -> bool:
+    """True when a v2 end-window/grace candidate was captured on battery."""
+    return sample.status in _ON_BATTERY_STATUSES
+
+
 def _v2_grace_row(rows: list[Sample], target_ts: float, after_ts: float,
                   previous_realtime: float) -> Optional[Sample]:
     """Closest row within the +/-10 min grace window with advancing realtime."""
     best: Optional[Sample] = None
     for row in rows:
+        if not _on_battery_row(row):
+            continue  # charging rows are P3 evidence, never grace candidates
         if row.ts_epoch is None or row.batt_realtime_s is None:
             continue
         if row.ts_epoch <= after_ts:
@@ -1931,7 +1945,8 @@ def evaluate_v2(run_id: str, csv_path: Path, samples: list[Sample], lint: dict,
     else:
         candidates = sorted(
             (sample for sample in online
-             if sample.ts_epoch - t0_epoch >= SOAK_REQUIRED_S),
+             if sample.ts_epoch - t0_epoch >= SOAK_REQUIRED_S
+             and _on_battery_row(sample)),
             key=lambda sample: (sample.ts_epoch, sample.line_no),
         )
         for row in candidates:

@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -629,3 +629,97 @@ def test_history_pass_h2_corrected_convention() -> None:
     assert h2["crosscheck_ok"] is True
     # The run class is still PASS: the H2 cross-check is annotative either way.
     assert verdict["run_class"] == "PASS"
+
+
+# ---------------------------------------------------------------------------
+# v1.0.7 v2 row-phase eligibility (spec 5.3): charging rows are P3 evidence
+# and can never enter the P1/P2 clock comparison (run-2 defect 4, structural
+# half). Regression pin for the real run-2 shape, without --revival.
+# ---------------------------------------------------------------------------
+
+_FIXTURE_ZONE = timezone(timedelta(hours=-6))
+
+
+def _fixture_iso(t0_epoch: float, offset_s: float) -> str:
+    return datetime.fromtimestamp(
+        t0_epoch + offset_s, tz=_FIXTURE_ZONE).strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+def _write_run2_shape_post_recharge(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """Charging-phase + post-recharge CSVs in the exact run-2 shape.
+
+    Every row is charging-phase or post-recharge charging (status 2/5); the
+    first post-recharge row carries the known-corrupt realtime/uptime cells
+    the pre-v1.0.7 sampler wrote (kept as recorded, spec 9.2). A sidecar
+    run-header supplies t0 (there is no discharging row to anchor on).
+    """
+    t0_epoch = int(datetime(2026, 12, 2, 0, 0, 0, tzinfo=_FIXTURE_ZONE).timestamp())
+    header = (
+        "ts_iso,ts_epoch,level_pct,voltage_mv,status,temp_c,batt_realtime_s,"
+        "batt_uptime_s,wifi_supplicant,wifi_rssi_dbm,avg_current_raw,"
+        "inst_volt_raw,sampler_connect_s,sampler_note\n"
+    )
+    charging_rows = [
+        # 2d 0h real battery-realtime from the pre-reset day, then the reset.
+        _fixture_iso(t0_epoch, -7200) + f",{t0_epoch - 7200},100,4225,5,24.0,55580.0,4033.0,completed,-61,751,4225,0.25,charging-phase;policy=0",  # noqa: E501
+        _fixture_iso(t0_epoch, -5400) + f",{t0_epoch - 5400},100,4225,5,24.0,55580.0,4033.0,completed,-59,731,4225,0.2,pre-reset-check;policy=0",  # noqa: E501
+        _fixture_iso(t0_epoch, -1800) + f",{t0_epoch - 1800},100,4226,5,24.0,0.0,0.0,completed,-58,690,4226,0.21,reset-performed;policy=0",  # noqa: E501
+    ]
+    post_rows = [
+        # t0+53h54m: status 2 (charging), level 3, known-corrupt realtime.
+        _fixture_iso(t0_epoch, 194062) + f",{t0_epoch + 194062},3,3603,2,24.0,245340.0,34142.0,completed,-42,870,3603,0.36,p3-recharge",  # noqa: E501
+        _fixture_iso(t0_epoch, 194664) + f",{t0_epoch + 194664},5,3656,2,24.0,245340.0,34142.0,completed,-42,922,3656,0.25,p3-recharge",  # noqa: E501
+    ]
+    charging_path = tmp_path / "charging-phase.csv"
+    charging_path.write_text(header + "\n".join(charging_rows) + "\n", encoding="utf-8")
+    post_path = tmp_path / "post-recharge.csv"
+    post_path.write_text(header + "\n".join(post_rows) + "\n", encoding="utf-8")
+    sidecar_dir = tmp_path / "sidecars"
+    sidecar_dir.mkdir()
+    (sidecar_dir / "run-header.json").write_text(
+        json.dumps({
+            "t0_unplug_ts": _fixture_iso(t0_epoch, 0),
+            "run_id": "charging-rows-excluded",
+        }) + "\n",
+        encoding="utf-8",
+    )
+    return charging_path, post_path, sidecar_dir
+
+
+def test_charging_rows_excluded_from_p1(tmp_path: Path) -> None:
+    """A post-reboot charging row cannot reach the P1 clock comparison.
+
+    The run-2 defect produced INVALID-CLOCK from this exact shape; the
+    eligibility fix makes the v2 P1 candidates empty instead, so the degraded
+    (no --revival) invocation fails honestly with the "no end-window row"
+    FAIL-exhaustion shape and the charging rows remain P3 evidence
+    (not-evaluated until a >= 90 % row exists).
+    """
+    charging_path, post_path, sidecar_dir = _write_run2_shape_post_recharge(tmp_path)
+    verdict = _analyze(
+        "--csv", charging_path,
+        "--csv", post_path,
+        "--sidecar-dir", sidecar_dir,
+        "--run-id", "charging-rows-excluded",
+    )
+
+    assert "INVALID-CLOCK" not in verdict["run_classes"], verdict["run_classes"]
+    assert verdict["run_class"] == "FAIL-exhaustion"
+    assert verdict["run_classes"] == ["FAIL-exhaustion"]
+    p1 = verdict["p1"]
+    assert p1["ok"] is False
+    assert p1["status"] == "fail"
+    assert p1["clock_check"] == "no-pull"
+    assert p1.get("span_s") is None
+    assert any("no end-window row at or after t0+48 h (FAIL-exhaustion)"
+               in reason for reason in verdict["reasons"])
+    # P2 never ran (no first success), P3 still sees the charging rows.
+    assert verdict["p2"]["ok"] is None
+    assert verdict["p2"]["status"] == "not-evaluated"
+    assert verdict["p3"]["status"] == "not-evaluated"
+    assert any("P3: no post-soak charging row at >= 90 %"
+               in reason for reason in verdict["reasons"])
+    # The start evidence is intact: the charging phase still anchors A-START.
+    assert verdict["start"]["a_start"] is True
+    assert verdict["t0_source"] == "run-header"
+    assert verdict["silence_check"] == "clear"
