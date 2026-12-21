@@ -20,8 +20,13 @@
 # resolved by CAL-1 measurement, not preference). Wake thresholds/tracking
 # constants unchanged (§6.5 fence).
 # Invariants (§10.3): 75 rows/table, identical key multisets, strict voltage
-# decrease, t2 endpoints 4230/3390-class, thermal order t0,t1 <= t2 <= t3,
-# R in [110, 800] with retagged row voltages, value-locked re-derivation.
+# decrease, t2 endpoints 4230/3390-class, thermal envelope |tN-t2| in
+# [-80,+30] mV plus top-shelf direction (t3 >= t2+3, t0/t1 <= t2+3 at
+# DOD <= 13) — the literal "{t0,t1} <= t2 <= t3" band is unsatisfiable even
+# against Appendix B (donor polylines cross; Karen OQ-3 D-4). Enforcement:
+# build/test_gauge_tables.py G4 (see its docstring NOTE) and the DELTA-NOTES
+# D49 deviation entry. R in [110, 800] with retagged row voltages,
+# value-locked re-derivation.
 # Revert: drop the last line of build/kernel-d49.series and rebuild d47
 # (source-level); device-level = reflash the v1.0.5 boot.img (§8.2).
 --- a/arch/arm/mach-mt6582/q5/power/cust_battery_meter_table.h

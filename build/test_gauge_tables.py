@@ -22,7 +22,8 @@ the build unless every gate below holds (spec §10.3):
         G4a every tN-t2 row delta (tN in {t0,t1,t3}) within [-80, +30] mV;
         G4b top shelf (DOD <= 13, where §6.2 states the direction): t3 >=
             t2 + 3 (the §6.2 "+5..9 mV" warmer band with a 2 mV rounding
-            margin) and t0, t1 <= t2 + 1 (colder never hotter).
+            margin) and t0, t1 <= t2 + 3 (colder never hotter, bounded by
+            the donor maximum — see the COLD_TOP_SHELF_MAX comment below).
   G5  r_profile_t0..t3: 75 rows; resistances in [110, 800]; every R row's
       voltage equals the same-index battery row voltage of its temperature
       (the retag contract).
@@ -31,7 +32,10 @@ the build unless every gate below holds (spec §10.3):
       same prepared tree's a106/ copy, and require the emitted eight tables
       to equal the patched header's eight tables exactly (the anti-typo gate).
   G7  NTC table (both variants) and the two 75-row *_temperature zero buffers
-      untouched vs the a106 file (brace-section extraction).
+      untouched vs the a106 file (brace-section extraction; per-name
+      extraction counts are pinned — 2 NTC variants, 1+1 zero buffers — so
+      a regex drift can never degrade this gate into a vacuous pass, Karen
+      OQ-3 D-2).
   G8  q5/power/cust_battery_meter.h: FG_METER_RESISTANCE 0, CUST_R_SENSE 200
       in the #else branch, CAR_TUNE_VALUE 94, AGING_TUNING_VALUE 103,
       CUST_TRACKING_POINT 14, wake thresholds 3600/3500/5400/300/30 unchanged
@@ -86,7 +90,13 @@ def _strip_array_regions(text):
 
 
 def _extract_regions(text, struct, name):
-    return re.findall(rf'{struct} {name}\[\] = \{{(.*?)\}};', text, re.S)
+    # `=\s*\{` matches both initializer styles: same-line `= {` (the NTC
+    # variants) and next-line `=\n{` (the zero-buffer tables). The old `= \{`
+    # form only matched the NTC style, so the zero-buffer comparison silently
+    # compared 0 regions on both sides and passed vacuously (Karen OQ-3 D-2).
+    # Callers pin the expected extraction count, so a pattern drift that
+    # extracts 0 regions now fails loudly instead of comparing empty to empty.
+    return re.findall(rf'{struct} {name}\[\] =\s*\{{(.*?)\}};', text, re.S)
 
 
 def main():
@@ -181,17 +191,23 @@ def main():
           f'from {gen.DEFAULT_ANCHORS.name} + pristine a106 ({len(anchors)} anchors)')
 
     # ---------------------------------------------------------------- G7
-    for struct, name in (('BATT_TEMPERATURE', 'Batt_Temperature_Table'),
-                         ('BATTERY_PROFILE_STRUC', 'battery_profile_temperature'),
-                         ('R_PROFILE_STRUC', 'r_profile_temperature')):
+    # Karen OQ-3 D-2: the per-name extraction counts are pinned below, so a
+    # pattern drift that extracts 0 regions on both sides can never again
+    # degrade G7 into a vacuous `[] == []` pass (the zero buffers were hit
+    # exactly that way by the old same-line-brace-only pattern).
+    for struct, name, expected in (
+            ('BATT_TEMPERATURE', 'Batt_Temperature_Table', 2),           # NTC_10/NTC_47 variants
+            ('BATTERY_PROFILE_STRUC', 'battery_profile_temperature', 1),  # zero buffer
+            ('R_PROFILE_STRUC', 'r_profile_temperature', 1)):            # zero buffer
         a106_regions = _extract_regions(a106_table_text, struct, name)
         q5_regions = _extract_regions(q5_table_text, struct, name)
+        assert len(a106_regions) == len(q5_regions) == expected, \
+            (f'G7: {name}: extracted {len(a106_regions)} a106 / {len(q5_regions)} '
+             f'q5 region(s), expected {expected}')
         assert q5_regions == a106_regions, (f'G7: {name} region(s) changed vs a106 '
                                             f'({len(a106_regions)} -> {len(q5_regions)})')
-    assert len(_extract_regions(a106_table_text, 'BATT_TEMPERATURE', 'Batt_Temperature_Table')) == 2, \
-        'expected the two NTC variants (#if BAT_NTC_10 / BAT_NTC_47)'
     print('PASS G7: NTC table (both variants) + battery/r_profile_temperature '
-          'zero buffers byte-identical to a106')
+          'zero buffers (2+1+1 regions extracted) byte-identical to a106')
 
     # ---------------------------------------------------------------- G8
     def define(name):
