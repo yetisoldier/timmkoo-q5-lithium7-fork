@@ -1,0 +1,26 @@
+2026-12-18T15:10:18-0600 end-window orchestrator armed run_id=run2-2026-12-18 t0=1797628199 target=1797800999 (in 172780 s)
+2026-12-20T15:10:02-0600 attempt 1 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T15:20:05-0600 attempt 2 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T15:30:08-0600 attempt 3 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T15:40:11-0600 attempt 4 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T15:50:14-0600 attempt 5 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T16:00:17-0600 attempt 6 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T16:10:20-0600 attempt 7 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T16:20:23-0600 attempt 8 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T16:30:26-0600 attempt 9 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T16:40:29-0600 attempt 10 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T16:50:32-0600 attempt 11 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T17:00:35-0600 attempt 12 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T17:10:38-0600 attempt 13 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T17:20:42-0600 attempt 14 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T17:30:45-0600 attempt 15 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T17:40:48-0600 attempt 16 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T17:50:51-0600 attempt 17 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T18:00:54-0600 attempt 18 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T18:10:57-0600 attempt 19 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T18:21:00-0600 attempt 20 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T18:31:03-0600 attempt 21 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T18:41:06-0600 attempt 22 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T18:51:09-0600 attempt 23 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T19:01:12-0600 attempt 24 ok=False connect: failed to connect to '<device>:5555': No route to host
+2026-12-20T19:11:12-0600 NO SUCCESS by hard stop; death procedure required

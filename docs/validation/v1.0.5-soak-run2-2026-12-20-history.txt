@@ -1,0 +1,704 @@
+Battery History (4% used, 10KB used of 256KB, 39 strings using 2576):
+                    0 (10) RESET:TIME: 2026-12-18-15-09-49
+                    0 (2) 100 status=not-charging health=good plug=none temp=240 volt=4230 charge=0 +running +wake_lock +wifi_radio +screen brightness=medium +wifi_running +wifi wifi_signal_strength=3 wifi_suppl=completed top=<uid-1>:"<app-1>"
+                    0 (2) 100 user=0:"0"
+                    0 (2) 100 userfg=0:"0"
+             +7s974ms (2) 100 brightness=dark
+            +10s083ms (2) 100 -wake_lock -screen
+            +10s281ms (2) 100 +wake_lock=1000:"WifiSuspend"
+            +10s285ms (1) 100 -wake_lock
+            +12s467ms (4) 100 +wake_lock=1000:"PhoneWindowManager.mPowerKeyWakeLock" +wifi_scan +screen brightness=medium screenwake=1000:"android.policy:POWER"
+            +12s990ms (1) 100 -wifi_scan
+            +20s468ms (2) 100 brightness=dark
+            +22s535ms (2) 100 -wake_lock -screen
+            +22s701ms (2) 100 +wake_lock=1000:"WifiSuspend"
+            +22s737ms (1) 100 -wake_lock
+          +2m40s002ms (1) 100 -running
+          +4m10s364ms (2) 100 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+          +4m10s416ms (1) 100 -wake_lock
+         +12m47s415ms (1) 100 -running
+         +18m21s024ms (2) 100 +running +wake_lock=1000:"NetworkStats" -wifi_running -wifi wifi_suppl=disconn
+         +18m21s121ms (2) 100 wifi_suppl=disabled stats=0:"wifi-on"
+         +18m21s160ms (2) 100 -wake_lock stats=0:"wifi-stopped"
+         +18m22s417ms (1) 100 -running
+         +20m00s311ms (3) 100 +running +wake_lock=1000:"ConnectivityService" -wifi_radio stats=0:"wifi-data: inactive"
+         +20m00s387ms (2) 100 conn=1:"DISCONNECTED"
+         +21m00s387ms (2) 100 -wake_lock +longwake=1000:"ConnectivityService"
+         +21m00s437ms (2) 100 -longwake=1000:"ConnectivityService"
+         +21m02s583ms (1) 100 -running
+         +48m24s309ms (3) 100 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+         +48m24s370ms (1) 100 -running -wake_lock
+         +48m36s307ms (3) 100 +running +wake_lock=1000:"*alarm*:com.android.server.action.NETWORK_STATS_POLL" +job=<uid-2>:"<app-2>/<app-3>"
+         +48m36s338ms (2) 100 -running -wake_lock -job=<uid-2>:"<app-2>/<app-3>"
+         +49m09s345ms (2) 100 +running +wake_lock=<uid-3>:"*walarm*:*job.delay*"
+         +49m09s346ms (1) 100 -wake_lock
+         +49m12s308ms (1) 100 -running
+       +1h11m23s307ms (3) 100 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+       +1h11m23s374ms (1) 100 -wake_lock
+       +1h11m29s885ms (1) 100 -running
+       +2h18m24s306ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+       +2h18m24s362ms (1) 100 -wake_lock
+       +2h18m30s305ms (1) 100 -running
+       +3h18m24s306ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+       +3h18m24s354ms (1) 100 -wake_lock
+       +3h18m28s029ms (1) 100 -running
+       +3h48m29s438ms (3) 100 +running +wake_lock=<uid-2>:"*walarm*:*job.deadline*"
+       +3h48m29s497ms (1) 100 -wake_lock
+       +3h48m31s669ms (1) 100 -running
+       +4h03m49s309ms (3) 100 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+       +4h03m49s363ms (1) 100 -wake_lock
+       +4h03m55s310ms (1) 100 -running
+       +5h05m00s321ms (3) 100 volt=4207 +running
+       +5h05m01s513ms (1) 100 -running
+       +5h20m00s312ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+       +5h20m00s407ms (1) 100 -wake_lock
+       +5h20m07s496ms (1) 100 -running
+       +6h50m00s307ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+       +6h50m00s360ms (1) 100 -running -wake_lock
+       +6h50m10s306ms (2) 100 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+       +6h50m10s351ms (1) 100 -wake_lock
+       +6h50m17s604ms (1) 100 -running
+       +8h20m00s313ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+       +8h20m00s469ms (1) 100 -running -wake_lock
+       +8h20m10s306ms (2) 100 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+       +8h20m10s350ms (1) 100 -wake_lock
+       +8h20m17s493ms (1) 100 -running
+       +9h50m00s313ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+       +9h50m00s458ms (1) 100 -running -wake_lock
+       +9h55m00s320ms (2) 100 volt=4184 +running
+       +9h55m04s503ms (1) 100 -running
+      +10h50m00s313ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +10h50m00s379ms (1) 100 -wake_lock
+      +10h50m07s464ms (1) 100 -running
+      +12h20m00s313ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +12h20m00s396ms (1) 100 -wake_lock
+      +12h20m04s500ms (1) 100 -running
+      +13h10m00s321ms (3) 100 volt=4163 +running
+      +13h10m03s293ms (1) 100 -running
+      +13h50m00s312ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +13h50m00s393ms (1) 100 -wake_lock
+      +13h50m05s132ms (1) 100 -running
+      +14h50m00s313ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +14h50m00s431ms (1) 100 -wake_lock
+      +14h50m05s125ms (1) 100 -running
+      +15h48m27s335ms (3) 100 +running +wake_lock=1000:"*walarm*:*job.delay*"
+      +15h48m27s412ms (1) 100 -running -wake_lock
+      +15h48m30s308ms (2) 100 +running +wake_lock=1000:"*walarm*:EventConditionProvider.EVALUATE"
+      +15h48m30s310ms (1) 100 -wake_lock
+      +15h48m32s346ms (2) 100 +wake_lock=<uid-4>:"*walarm*:*job.deadline*"
+      +15h48m32s347ms (1) 100 -wake_lock
+      +15h48m32s347ms (2) 100 +wake_lock=<uid-4>:"*walarm*:*job.deadline*"
+      +15h48m32s348ms (1) 100 -wake_lock
+      +15h48m33s589ms (1) 100 -running
+      +15h50m10s307ms (2) 100 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+      +15h50m10s357ms (1) 100 -wake_lock
+      +15h50m13s380ms (1) 100 -running
+      +16h30m00s320ms (3) 100 volt=4138 +running
+      +16h30m04s503ms (1) 100 -running
+      +17h20m00s313ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +17h20m00s414ms (1) 100 -wake_lock
+      +17h20m06s936ms (1) 100 -running
+      +18h37m45s311ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +18h37m45s362ms (1) 100 -running -wake_lock
+      +18h37m50s314ms (2) 100 +running +wake_lock=<uid-2>:"*walarm*:*job.delay*"
+      +18h37m50s315ms (1) 100 -wake_lock
+      +18h37m52s127ms (1) 100 -running
+      +18h50m10s313ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +18h50m10s363ms (1) 100 -wake_lock
+      +18h50m14s487ms (1) 100 -running
+      +19h40m00s321ms (3) 100 volt=4108 +running
+      +19h40m03s311ms (1) 100 -running
+      +20h20m00s308ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +20h20m00s419ms (1) 100 -wake_lock
+      +20h20m05s112ms (1) 100 -running
+      +21h20m00s313ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +21h20m00s438ms (1) 100 -wake_lock
+      +21h20m07s453ms (1) 100 -running
+      +22h50m00s313ms (3) 100 +running +wake_lock=1000:"NetworkStats"
+      +22h50m00s399ms (1) 100 -running -wake_lock
+      +22h55m00s320ms (2) 099 volt=4076 +running
+                 Details: cpu=62910u+342670s
+                          /proc/stat=71110 usr, 548550 sys, 1950 io, 10 irq, 590 sirq, -25871800 idle, PlatformIdleStat null
+      +22h55m00s336ms (2) 099 stats=0:"battery-level"
+      +22h55m05s757ms (1) 099 -running
+      +23h56m50s307ms (4) 099 +running +wake_lock=1000:"NetworkStats" +job=1000:"android/com.android.server.backup.KeyValueBackupJob"
+      +23h56m50s327ms (2) 099 -wake_lock -job=1000:"android/com.android.server.backup.KeyValueBackupJob"
+      +23h56m58s714ms (1) 099 -running
+    +1d01h20m00s313ms (3) 099 +running +wake_lock=1000:"NetworkStats"
+    +1d01h20m00s403ms (1) 099 -wake_lock
+    +1d01h20m04s524ms (1) 099 -running
+    +1d02h00m00s334ms (3) 099 volt=4040 +running
+    +1d02h00m05s104ms (1) 099 -running
+    +1d02h50m00s313ms (3) 099 +running +wake_lock=1000:"NetworkStats"
+    +1d02h50m00s401ms (1) 099 -wake_lock
+    +1d02h50m09s316ms (1) 099 -running
+    +1d04h20m00s310ms (3) 099 +running +wake_lock=1000:"NetworkStats"
+    +1d04h20m00s375ms (1) 099 -wake_lock
+    +1d04h20m05s722ms (1) 099 -running
+    +1d05h20m00s317ms (3) 099 +running +wake_lock=1000:"NetworkStats"
+    +1d05h20m00s323ms (2) 099 volt=4000 -wake_lock
+    +1d05h20m07s486ms (1) 099 -running
+    +1d06h50m00s307ms (3) 099 +running +wake_lock=1000:"NetworkStats"
+    +1d06h50m00s373ms (1) 099 -running -wake_lock
+    +1d06h50m10s306ms (2) 099 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+    +1d06h50m10s383ms (1) 099 -wake_lock
+    +1d06h50m17s497ms (1) 099 -running
+    +1d08h20m00s307ms (3) 099 +running +wake_lock=1000:"NetworkStats"
+    +1d08h20m00s363ms (1) 099 -running -wake_lock
+    +1d08h20m10s306ms (2) 099 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+    +1d08h20m10s350ms (1) 099 -running -wake_lock
+    +1d08h30m00s326ms (3) 099 volt=3959 +running
+    +1d08h30m06s911ms (1) 099 -running
+    +1d09h50m00s307ms (3) 099 +running +wake_lock=1000:"*alarm*:com.android.server.NetworkTimeUpdateService.action.POLL"
+    +1d09h50m00s433ms (1) 099 -wake_lock
+    +1d09h50m02s112ms (1) 099 -running
+    +1d10h10m00s321ms (3) 098 volt=3937 +running
+                 Details: cpu=920u+32210s
+                          /proc/stat=14190 usr, 31620 sys, 120 io, 0 irq, 40 sirq, 76220 idle (37.6% of 20m 21s 900ms), PlatformIdleStat null
+    +1d10h10m00s339ms (2) 098 stats=0:"battery-level"
+    +1d10h10m01s344ms (1) 098 -running
+    +1d10h20m01s326ms (3) 098 volt=3897 +running
+    +1d10h20m03s108ms (1) 098 -running
+    +1d10h35m00s315ms (3) 098 volt=3858 +running
+    +1d10h35m01s305ms (1) 098 -running
+    +1d10h45m00s315ms (3) 098 volt=3820 +running
+    +1d10h45m00s715ms (1) 098 -running
+    +1d10h50m00s314ms (2) 098 +running +wake_lock=1000:"NetworkTimeUpdateService"
+    +1d10h50m00s385ms (1) 098 -wake_lock
+    +1d10h50m01s520ms (1) 098 -running
+    +1d11h00m00s322ms (3) 098 volt=3781 +running
+    +1d11h00m01s910ms (1) 098 -running
+    +1d11h15m00s321ms (3) 098 volt=3744 +running
+    +1d11h15m02s523ms (1) 098 -running
+    +1d11h35m00s321ms (3) 098 volt=3711 +running
+    +1d11h35m01s343ms (1) 098 -running
+    +1d11h45m01s323ms (3) 098 volt=3683 +running
+    +1d11h45m06s009ms (1) 098 -running
+    +1d12h05m00s321ms (3) 097 volt=3658 +running
+                 Details: cpu=600u+8120s
+                          /proc/stat=3680 usr, 7700 sys, 20 io, 0 irq, 0 sirq, 15150 idle (42.9% of 4m 25s 500ms), PlatformIdleStat null
+    +1d12h05m00s342ms (2) 097 stats=0:"battery-level"
+    +1d12h05m02s389ms (1) 097 -running
+    +1d12h25m01s308ms (3) 097 +running +wake_lock=1000:"NetworkTimeUpdateService"
+    +1d12h25m01s323ms (2) 097 volt=3629 -running -wake_lock
+    +1d12h27m12s305ms (2) 097 +running +wake_lock=1000:"*alarm*:com.android.server.action.NETWORK_STATS_POLL"
+    +1d12h27m12s350ms (1) 097 -wake_lock
+    +1d12h27m14s514ms (1) 097 -running
+    +1d12h45m01s315ms (3) 097 volt=3608 +running
+    +1d12h45m14s177ms (1) 097 -running
+    +1d13h50m01s309ms (3) 097 +running +wake_lock=1000:"NetworkStats"
+    +1d13h50m01s368ms (1) 097 -running -wake_lock
+    +1d13h55m01s319ms (2) 097 volt=3587 +running
+    +1d13h55m11s275ms (1) 097 -running
+    +1d14h50m01s322ms (3) 097 +running +wake_lock=1000:"NetworkStats"
+    +1d14h50m01s427ms (1) 097 -wake_lock
+    +1d14h50m11s871ms (1) 097 -running
+    +1d15h48m22s305ms (3) 097 +running +wake_lock=1000:"NetworkStats"
+    +1d15h48m22s357ms (1) 097 -running -wake_lock
+    +1d15h48m30s312ms (2) 097 +running +wake_lock=1000:"*walarm*:EventConditionProvider.EVALUATE"
+    +1d15h48m30s314ms (1) 097 -wake_lock
+    +1d15h48m31s532ms (1) 097 -running
+    +1d15h50m10s312ms (2) 097 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+    +1d15h50m10s355ms (1) 097 -wake_lock
+    +1d15h50m17s513ms (1) 097 -running
+    +1d16h55m00s321ms (3) 097 volt=3566 +running
+    +1d16h55m02s911ms (1) 097 -running
+    +1d17h20m00s312ms (3) 097 +running +wake_lock=1000:"NetworkStats"
+    +1d17h20m00s374ms (1) 097 -wake_lock
+    +1d17h20m07s729ms (1) 097 -running
+    +1d18h30m01s324ms (3) 096 +running
+                 Details: cpu=31880u+28730s
+                          /proc/stat=14910 usr, 28710 sys, -500 io, 0 irq, 10 sirq, 28757400 idle (0.1% of 3d 8h 0m 5s 300ms), PlatformIdleStat null
+    +1d18h30m01s337ms (2) 096 stats=0:"battery-level"
+    +1d18h30m03s532ms (1) 096 -running
+    +1d18h50m00s315ms (3) 096 +running +wake_lock=1000:"NetworkStats"
+    +1d18h50m00s387ms (1) 096 -running -wake_lock
+    +1d18h50m10s313ms (2) 096 +running +wake_lock=1000:"*alarm*:android.intent.action.TIME_TICK"
+    +1d18h50m10s356ms (1) 096 -wake_lock
+    +1d18h50m12s959ms (1) 096 -running
+    +1d19h15m00s324ms (3) 096 volt=3545 +running
+    +1d19h15m13s379ms (1) 096 -running
+    +1d20h20m00s323ms (3) 096 +running +wake_lock=1000:"NetworkStats"
+    +1d20h20m00s393ms (1) 096 -wake_lock
+    +1d20h20m11s918ms (1) 096 -running
+    +1d21h30m00s323ms (3) 096 volt=3523 +running
+    +1d21h30m11s301ms (1) 096 -running
+    +1d21h48m35s308ms (3) 096 +running +wake_lock=1000:"NetworkStats"
+    +1d21h48m35s394ms (1) 096 -running -wake_lock
+    +1d21h49m36s321ms (2) 096 volt=3502 +running
+    +1d21h49m50s781ms (1) 096 -running
+    +1d22h09m09s325ms (3) 095 +running
+                 Details: cpu=1550u+24540s
+                          /proc/stat=11650 usr, 23690 sys, 180 io, 0 irq, 0 sirq, 107030 idle (24.9% of 23m 45s 500ms), PlatformIdleStat null
+    +1d22h09m09s336ms (2) 095 stats=0:"battery-level"
+    +1d22h09m44s165ms (1) 095 -running
+    +1d22h48m37s307ms (3) 095 +running +wake_lock=1000:"NetworkStats"
+    +1d22h48m37s369ms (1) 095 -wake_lock
+    +1d22h48m58s908ms (1) 095 -running
+    +1d23h14m04s326ms (3) 095 volt=3481 +running
+    +1d23h14m08s166ms (1) 095 -running
+    +1d23h18m38s327ms (2) 094 +running
+                 Details: cpu=730u+35560s
+                          /proc/stat=5560 usr, 34720 sys, 630 io, 0 irq, 0 sirq, -28587930 idle, PlatformIdleStat null
+    +1d23h18m38s348ms (2) 094 stats=0:"battery-level"
+    +1d23h19m03s624ms (1) 094 -running
+    +1d23h48m38s328ms (3) 094 +running +wake_lock=1000:"NetworkStats"
+    +1d23h48m38s425ms (1) 094 -wake_lock
+    +1d23h49m07s510ms (1) 094 -running
+    +2d00h20m31s326ms (3) 094 volt=3460 +running
+    +2d00h20m36s528ms (1) 094 -running
+    +2d00h27m06s320ms (2) 093 +running
+                 Details: cpu=1150u+38790s
+                          /proc/stat=5670 usr, 37550 sys, 10 io, 0 irq, 0 sirq, 56540 idle (43.3% of 16m 37s 700ms), PlatformIdleStat null
+    +2d00h27m06s330ms (2) 093 stats=0:"battery-level"
+    +2d00h27m18s140ms (1) 093 -running
+    +2d00h40m30s327ms (3) 092 +running
+                 Details: cpu=33390u+20940s
+                          /proc/stat=3680 usr, 20320 sys, -590 io, 0 irq, 10 sirq, 28807070 idle (0.1% of 3d 8h 5m 4s 900ms), PlatformIdleStat null
+    +2d00h40m30s336ms (2) 092 -running stats=0:"battery-level"
+    +2d00h41m01s326ms (2) 091 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h41m01s329ms (2) 091 -running stats=0:"battery-level"
+    +2d00h41m31s326ms (2) 090 +running
+                 Details: cpu=250u+8910s
+                          /proc/stat=1900 usr, 8740 sys, 40 io, 0 irq, 0 sirq, 24040 idle (30.8% of 5m 47s 200ms), PlatformIdleStat null
+    +2d00h41m31s341ms (2) 090 -running stats=0:"battery-level"
+    +2d00h42m01s320ms (2) 089 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h42m01s333ms (2) 089 -running stats=0:"battery-level"
+    +2d00h42m32s326ms (2) 088 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h42m32s337ms (2) 088 -running stats=0:"battery-level"
+    +2d00h43m02s319ms (2) 087 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h43m02s334ms (2) 087 -running stats=0:"battery-level"
+    +2d00h43m33s322ms (2) 086 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h43m33s335ms (2) 086 -running stats=0:"battery-level"
+    +2d00h44m03s320ms (2) 085 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h44m03s331ms (2) 085 -running stats=0:"battery-level"
+    +2d00h44m34s325ms (2) 084 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h44m34s336ms (2) 084 -running stats=0:"battery-level"
+    +2d00h45m04s326ms (2) 083 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h45m04s339ms (2) 083 -running stats=0:"battery-level"
+    +2d00h45m34s320ms (2) 082 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h45m34s332ms (2) 082 -running stats=0:"battery-level"
+    +2d00h45m35s318ms (2) 081 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h45m35s328ms (2) 081 stats=0:"battery-level"
+    +2d00h45m37s449ms (1) 081 -running
+    +2d00h46m07s325ms (2) 080 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h46m07s338ms (2) 080 -running stats=0:"battery-level"
+    +2d00h46m37s326ms (2) 079 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h46m37s329ms (2) 079 -running stats=0:"battery-level"
+    +2d00h47m08s322ms (2) 078 +running
+                 Details: cpu=650u+4120s
+                          /proc/stat=1620 usr, 3910 sys, 100 io, 0 irq, 10 sirq, 14370 idle (28.2% of 3m 20s 100ms), PlatformIdleStat null
+    +2d00h47m08s344ms (2) 078 -running stats=0:"battery-level"
+    +2d00h47m38s321ms (2) 077 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h47m38s331ms (2) 077 -running stats=0:"battery-level"
+    +2d00h48m09s327ms (2) 076 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h48m09s341ms (2) 076 -running stats=0:"battery-level"
+    +2d00h48m39s309ms (2) 076 +running +wake_lock=1000:"NetworkStats"
+    +2d00h48m39s324ms (2) 075
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h48m39s340ms (2) 075 -running -wake_lock stats=0:"battery-level"
+    +2d00h49m10s329ms (2) 074 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h49m10s344ms (2) 074 -running stats=0:"battery-level"
+    +2d00h49m40s326ms (2) 073 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h49m40s335ms (2) 073 stats=0:"battery-level"
+    +2d00h49m41s367ms (1) 073 -running
+    +2d00h50m30s319ms (2) 072 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h50m30s716ms (1) 072 -running
+    +2d00h51m01s320ms (2) 072 +running stats=0:"battery-level"
+    +2d00h51m01s329ms (2) 071
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h51m01s344ms (2) 071 -running stats=0:"battery-level"
+    +2d00h51m31s331ms (2) 070 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h51m31s347ms (2) 070 -running stats=0:"battery-level"
+    +2d00h52m01s325ms (2) 069 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h52m01s351ms (2) 069 -running stats=0:"battery-level"
+    +2d00h52m32s317ms (2) 068 +running
+                 Details: cpu=650u+3840s
+                          /proc/stat=1340 usr, 3920 sys, 80 io, 0 irq, 0 sirq, 10400 idle (33.9% of 2m 37s 400ms), PlatformIdleStat null
+    +2d00h52m32s327ms (2) 068 -running stats=0:"battery-level"
+    +2d00h53m02s324ms (2) 067 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h53m02s337ms (2) 067 -running stats=0:"battery-level"
+    +2d00h53m33s327ms (2) 066 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h53m33s336ms (2) 066 -running stats=0:"battery-level"
+    +2d00h54m03s324ms (2) 065 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h54m03s337ms (2) 065 -running stats=0:"battery-level"
+    +2d00h54m34s326ms (2) 064 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h54m34s337ms (2) 064 -running stats=0:"battery-level"
+    +2d00h55m04s327ms (2) 063 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h55m04s340ms (2) 063 -running stats=0:"battery-level"
+    +2d00h55m34s326ms (2) 062 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h55m34s338ms (2) 062 -running stats=0:"battery-level"
+    +2d00h56m05s322ms (2) 061 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h56m05s332ms (2) 061 -running stats=0:"battery-level"
+    +2d00h56m35s325ms (2) 060 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h56m35s339ms (2) 060 -running stats=0:"battery-level"
+    +2d00h57m06s322ms (2) 059 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h57m06s331ms (2) 059 -running stats=0:"battery-level"
+    +2d00h57m36s322ms (2) 058 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h57m36s331ms (2) 058 -running stats=0:"battery-level"
+    +2d00h58m07s329ms (2) 057 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h58m07s342ms (2) 057 -running stats=0:"battery-level"
+    +2d00h58m37s326ms (2) 056 +running
+                 Details: cpu=600u+4170s
+                          /proc/stat=1220 usr, 4000 sys, 130 io, 0 irq, 0 sirq, 9970 idle (34.9% of 2m 33s 200ms), PlatformIdleStat null
+    +2d00h58m37s343ms (2) 056 -running stats=0:"battery-level"
+    +2d00h59m08s322ms (2) 055 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h59m08s335ms (2) 055 -running stats=0:"battery-level"
+    +2d00h59m38s317ms (2) 054 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d00h59m38s332ms (2) 054 -running stats=0:"battery-level"
+    +2d01h00m00s322ms (2) 053 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h00m00s333ms (2) 053 -running stats=0:"battery-level"
+    +2d01h00m30s319ms (2) 052 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h00m30s334ms (2) 052 -running stats=0:"battery-level"
+    +2d01h00m37s328ms (2) 051 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h00m37s341ms (2) 051 -running stats=0:"battery-level"
+    +2d01h01m07s319ms (2) 050 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h01m07s338ms (2) 050 -running stats=0:"battery-level"
+    +2d01h01m38s322ms (2) 049 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h01m38s338ms (2) 049 -running stats=0:"battery-level"
+    +2d01h02m08s317ms (2) 048 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h02m08s328ms (2) 048 -running stats=0:"battery-level"
+    +2d01h02m38s320ms (2) 047 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h02m38s329ms (2) 047 -running stats=0:"battery-level"
+    +2d01h03m09s317ms (2) 046 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h03m09s331ms (2) 046 -running stats=0:"battery-level"
+    +2d01h03m39s328ms (2) 045 +running
+                 Details: cpu=660u+3840s
+                          /proc/stat=1690 usr, 3790 sys, 60 io, 0 irq, 10 sirq, 9460 idle (37.0% of 2m 30s 100ms), PlatformIdleStat null
+    +2d01h03m39s338ms (2) 045 -running stats=0:"battery-level"
+    +2d01h04m10s329ms (2) 044 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h04m10s338ms (2) 044 -running stats=0:"battery-level"
+    +2d01h04m40s319ms (2) 043 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h04m40s329ms (2) 043 -running stats=0:"battery-level"
+    +2d01h05m11s322ms (2) 042 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h05m11s335ms (2) 042 -running stats=0:"battery-level"
+    +2d01h05m41s325ms (2) 041 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h05m41s347ms (2) 041 -running stats=0:"battery-level"
+    +2d01h06m12s321ms (2) 040 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h06m12s330ms (2) 040 -running stats=0:"battery-level"
+    +2d01h06m42s316ms (2) 039 volt=3439 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h06m42s336ms (2) 039 -running stats=0:"battery-level"
+    +2d01h07m12s333ms (2) 038 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h07m12s346ms (2) 038 -running stats=0:"battery-level"
+    +2d01h07m43s319ms (2) 037 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h07m43s333ms (2) 037 -running stats=0:"battery-level"
+    +2d01h08m13s319ms (2) 036 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h08m13s329ms (2) 036 -running stats=0:"battery-level"
+    +2d01h08m44s324ms (2) 035 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h08m44s334ms (2) 035 -running stats=0:"battery-level"
+    +2d01h09m14s317ms (2) 034 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h09m14s326ms (2) 034 -running stats=0:"battery-level"
+    +2d01h09m44s325ms (2) 033 +running
+                 Details: cpu=620u+4450s
+                          /proc/stat=1110 usr, 3960 sys, 150 io, 0 irq, 0 sirq, 9860 idle (34.6% of 2m 30s 800ms), PlatformIdleStat null
+    +2d01h09m44s335ms (2) 033 stats=0:"battery-level"
+    +2d01h09m45s376ms (1) 033 -running
+    +2d01h10m31s319ms (2) 032 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h10m31s328ms (2) 032 -running stats=0:"battery-level"
+    +2d01h11m02s319ms (2) 031 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h11m02s340ms (2) 031 -running stats=0:"battery-level"
+    +2d01h11m32s320ms (2) 030 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h11m32s332ms (2) 030 -running stats=0:"battery-level"
+    +2d01h12m02s317ms (2) 029 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h12m02s331ms (2) 029 -running stats=0:"battery-level"
+    +2d01h12m33s323ms (2) 028 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h12m33s335ms (2) 028 -running stats=0:"battery-level"
+    +2d01h13m03s318ms (2) 027 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h13m03s327ms (2) 027 -running stats=0:"battery-level"
+    +2d01h13m34s323ms (2) 026 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h13m34s339ms (2) 026 -running stats=0:"battery-level"
+    +2d01h14m04s325ms (2) 025 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h14m04s336ms (2) 025 -running stats=0:"battery-level"
+    +2d01h14m35s323ms (2) 024 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h14m35s332ms (2) 024 -running stats=0:"battery-level"
+    +2d01h15m05s323ms (2) 023 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h15m05s333ms (2) 023 -running stats=0:"battery-level"
+    +2d01h15m35s322ms (2) 022 +running
+                 Details: cpu=590u+3800s
+                          /proc/stat=1340 usr, 3910 sys, 90 io, 0 irq, 0 sirq, 10310 idle (34.1% of 2m 36s 500ms), PlatformIdleStat null
+    +2d01h15m35s332ms (2) 022 -running stats=0:"battery-level"
+    +2d01h15m36s320ms (2) 021 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h15m36s335ms (2) 021 stats=0:"battery-level"
+    +2d01h15m38s450ms (1) 021 -running
+    +2d01h16m08s328ms (2) 020 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h16m08s338ms (2) 020 -running stats=0:"battery-level"
+    +2d01h16m38s321ms (2) 019 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h16m38s334ms (2) 019 -running stats=0:"battery-level"
+    +2d01h17m09s329ms (2) 018 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h17m09s343ms (2) 018 -running stats=0:"battery-level"
+    +2d01h17m39s322ms (2) 017 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h17m39s333ms (2) 017 -running stats=0:"battery-level"
+    +2d01h18m10s322ms (2) 016 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h18m10s333ms (2) 016 -running stats=0:"battery-level"
+    +2d01h18m40s323ms (2) 015 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h18m40s333ms (2) 015 -running stats=0:"battery-level"
+    +2d01h19m11s330ms (2) 014 +running
+                 Details: cpu=400u+3080s
+                          /proc/stat=1400 usr, 2670 sys, 110 io, 0 irq, 0 sirq, 10990 idle (27.6% of 2m 31s 700ms), PlatformIdleStat null
+    +2d01h19m11s340ms (2) 014 -running stats=0:"battery-level"
+    +2d01h19m41s349ms (2) 013 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h19m41s358ms (3) 013 +wake_lock=<uid-5>:"*vibrator*" stats=0:"battery-level"
+    +2d01h19m41s378ms (2) 012
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h19m41s395ms (2) 012 -wake_lock stats=0:"battery-level"
+    +2d01h19m42s435ms (1) 012 -running
+    +2d01h20m30s323ms (2) 011 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h20m30s335ms (2) 011 -running stats=0:"battery-level"
+    +2d01h21m01s319ms (2) 010 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h21m01s328ms (2) 010 -running stats=0:"battery-level"
+    +2d01h21m31s329ms (2) 009 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h21m31s341ms (2) 009 -running stats=0:"battery-level"
+    +2d01h22m01s318ms (2) 008 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h22m01s332ms (2) 008 -running stats=0:"battery-level"
+    +2d01h22m32s340ms (2) 007 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h22m32s354ms (2) 007 -running stats=0:"battery-level"
+    +2d01h23m02s326ms (2) 006 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h23m02s335ms (2) 006 -running stats=0:"battery-level"
+    +2d01h23m33s323ms (2) 005 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h23m33s334ms (2) 005 -running stats=0:"battery-level"
+    +2d01h24m03s327ms (2) 004 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h24m03s348ms (2) 004 stats=0:"battery-level"
+    +2d01h24m03s541ms (2) 003
+                 Details: cpu=870u+3630s
+                          /proc/stat=1480 usr, 3850 sys, 150 io, 0 irq, 0 sirq, 9220 idle (37.3% of 2m 27s 0ms), PlatformIdleStat null
+    +2d01h24m03s553ms (2) 003 -running stats=0:"battery-level"
+    +2d01h24m34s322ms (2) 002 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h24m34s331ms (2) 002 -running stats=0:"battery-level"
+    +2d01h25m04s318ms (2) 001 +running
+                 Details: cpu=0u+0s
+                          /proc/stat=0 usr, 0 sys, 0 io, 0 irq, 0 sirq, 0 idle, PlatformIdleStat null
+    +2d01h25m04s327ms (2) 001 stats=0:"battery-level"
+    +2d01h25m25s164ms (1) 001 -running
+    +2d01h48m40s318ms (3) 001 +running +wake_lock=1000:"NetworkStats"
+    +2d01h48m40s382ms (1) 001 -wake_lock
+    +2d01h49m32s469ms (1) 001 -running
+    +2d02h48m42s318ms (3) 001 +running +wake_lock=1000:"NetworkStats"
+    +2d02h48m42s374ms (1) 001 -wake_lock
+    +2d02h48m49s386ms (1) 001 -running
+    +2d02h57m05s317ms (2) 001 +running stats=0:"write"
+    +2d02h57m14s178ms (1) 001 -running
+    +2d03h07m15s325ms (3) 001 volt=3418 +running
+    +2d03h07m51s653ms (1) 001 -running
+    +2d03h48m45s315ms (3) 001 +running +wake_lock=1000:"NetworkStats"
+    +2d03h48m45s380ms (1) 001 -wake_lock
+    +2d03h49m12s738ms (1) 001 -running
+    +2d04h20m00s324ms (3) 000 +running
+                 Details: cpu=4610u+98410s
+                          /proc/stat=17150 usr, 96020 sys, 1260 io, 0 irq, 0 sirq, -28608750 idle, PlatformIdleStat null
+    +2d04h20m00s339ms (2) 000 stats=0:"battery-level"
+    +2d04h20m00s344ms (2) 000 -top=<uid-1>:"<app-1>"
+    +2d04h20m00s344ms (2) 000 +top=1000:"android"
+    +2d04h20m00s485ms (2) 000 -top=1000:"android"
+    +2d04h20m00s485ms (3) 000 +wake_lock=1000:"ShutdownThread-cpu" +top=<uid-1>:"<app-1>"
+    +2d04h20m00s936ms (2) 000 stats=0:"shutdown"
+    +2d04h20m00s944ms (8) SHUTDOWN
+    +2d04h20m00s975ms (8) START
+    +2d04h20m00s975ms (10) TIME: 2026-12-20-21-00-15
+    +2d04h20m06s925ms (3) 001 status=charging health=good plug=ac temp=240 volt=3535 charge=0 +running +plugged +charging
+    +2d04h20m19s681ms (2) 001 +audio
+    +2d04h20m20s708ms (3) 001 +wake_lock=-1:"screen" +screen brightness=bright
+    +2d04h20m20s720ms (2) 001 brightness=medium
+    +2d04h20m22s693ms (2) 001 -audio
+    +2d04h20m25s307ms (2) 001 +wifi_running +wifi wifi_suppl=disconn stats=0:"wifi-running"
+    +2d04h20m25s344ms (2) 001 stats=0:"wifi-off"
+    +2d04h20m25s839ms (2) 001 +user=0:"0"
+    +2d04h20m25s839ms (2) 001 +userfg=0:"0"
+    +2d04h20m25s928ms (3) 001 +sensor +top=1000:"com.android.settings"
+    +2d04h20m26s559ms (2) 001 -sensor
+    +2d04h20m26s559ms (2) 001 +sensor
+    +2d04h20m27s704ms (2) 001 -sensor
+    +2d04h20m27s847ms (2) 001 +sensor
+    +2d04h20m27s847ms (2) 001 -sensor
+    +2d04h20m27s848ms (2) 001 +sensor
+    +2d04h20m29s221ms (1) 001 +wifi_scan wifi_suppl=scanning
+    +2d04h20m29s385ms (2) 001 -wifi_scan wifi_suppl=disconn -top=1000:"com.android.settings"
+    +2d04h20m29s943ms (2) 001 +top=<uid-1>:"<app-1>"
+    +2d04h20m31s857ms (2) 001 -sensor
+    +2d04h20m35s917ms (3) 001 +audio -top=<uid-1>:"<app-1>"
+    +2d04h20m36s420ms (2) 001 +top=1000:"com.android.settings"
+    +2d04h20m37s672ms (2) 001 stats=0:"get-stats"
+    +2d04h20m38s929ms (2) 001 -audio
+    +2d04h20m45s046ms (1) 001 +wifi_scan wifi_suppl=scanning
+    +2d04h20m45s412ms (1) 001 -wifi_scan wifi_suppl=disconn
+    +2d04h20m45s542ms (1) 001 wifi_suppl=associating
+    +2d04h20m47s248ms (1) 001 wifi_suppl=disconn
+    +2d04h20m48s488ms (3) 002 stats=0:"battery-level"
+    +2d04h20m49s149ms (1) 002 +wifi_scan wifi_suppl=scanning
+    +2d04h20m49s487ms (1) 002 -wifi_scan wifi_suppl=disconn
+    +2d04h20m52s907ms (1) 002 wifi_suppl=associating
+    +2d04h20m53s421ms (1) 002 wifi_suppl=associated
+    +2d04h20m53s429ms (1) 002 wifi_suppl=4-way-handshake
+    +2d04h20m53s437ms (1) 002 wifi_signal_strength=3 wifi_suppl=group-handshake
+    +2d04h20m53s489ms (1) 002 wifi_suppl=completed
+    +2d04h20m54s695ms (1) 002 +wifi_scan
+    +2d04h20m55s281ms (2) 002 -wifi_scan +wifi_radio conn=1:"CONNECTED"
+    +2d04h20m55s325ms (2) 002 +job=<uid-3>:"<app-4>/androidx.work.impl.background.systemjob.SystemJobService"
+    +2d04h20m55s332ms (2) 002 +job=<uid-4>:"<app-5>/<app-6>$TaskRunnerJobService"
+    +2d04h20m55s381ms (2) 002 -job=<uid-4>:"<app-5>/<app-6>$TaskRunnerJobService"
+    +2d04h20m57s072ms (10) TIME: 2026-12-20-21-01-15
+    +2d04h21m05s542ms (1) 002 wifi_signal_strength=4
+    +2d04h21m11s791ms (2) 002 -job=<uid-3>:"<app-4>/androidx.work.impl.background.systemjob.SystemJobService"
+    +2d04h21m20s098ms (2) 002 +wifi_scan +job=1000:"android/com.android.server.pm.BackgroundDexOptService"
+    +2d04h21m20s113ms (2) 002 -wifi_scan -job=1000:"android/com.android.server.pm.BackgroundDexOptService"
+    +2d04h21m28s494ms (2) 002 volt=3556
+    +2d04h21m31s479ms (2) 002 stats=0:"dump"
+

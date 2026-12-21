@@ -1,0 +1,17 @@
+{
+ "charged_capture": "charged-capture.txt",
+ "charging_rows": "charging-phase.csv",
+ "device_build": "Q5 Gen 7 Lithium 7 v1.0.5",
+ "kernel": "Linux localhost 3.10.54 #1 SMP PREEMPT 2026-11-26 17:00:00 UTC armv7l",
+ "level_at_reset": 100,
+ "notes": "v2 charging rows by pull_v2.py; cron sampler 4a9f74644d37 paused; zero-contact soak window from t0; end-window pull at t0+172800 s | t0 = host wall clock at operator unplug confirmation (message receipt time 15:09:59 CST)",
+ "policy": 0,
+ "policy_before": 2,
+ "reset_command": "dumpsys batterystats --reset",
+ "reset_performed_ts": "2026-12-18T15:07:09-0600",
+ "run_id": "run2-2026-12-18",
+ "schema": "soak-gate-48h v1.0.6",
+ "status_at_reset": 5,
+ "t0_unplug_ts": "2026-12-18T15:09:59-06:00",
+ "voltage_mv_at_reset": 4226
+}

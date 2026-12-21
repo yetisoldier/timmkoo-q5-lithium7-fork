@@ -383,8 +383,10 @@ the history artifact (history/wakelock tags can embed network identifiers: lint 
 `--history` text, first command of the first successful end-window pull — and the first command
 on any post-revival contact, before level reaches 100 %, per §4.3); **H2** = the full
 `dumpsys batterystats` header captured on the same pull (final realtime/uptime totals and
-discharge-step table; the analyzer cross-checks H1's computed awake sum against H2's
-realtime − uptime).
+discharge-step table; the analyzer cross-checks H1's computed awake sum against H2's **uptime**,
+which is the awake clock — uptime excludes deep sleep, so the deep-sleep share is
+(realtime − uptime)/realtime; amended 2026-12-20, v1.0.7, `.specs/bob-v1.0.7-run2-tooling-spec.md` —
+the original "realtime − uptime" wording encoded the inverted convention)).
 
 Pre-run record: device build string, installed-boot identity (D47), the v1.0.5 manifest pins,
 kernel `uname -v`, the S-START-3 configuration snapshot, the pre-unplug `--charged` capture
@@ -431,7 +433,7 @@ in v1.0.6** (the gauge's documented OQ-3 unreliability makes %-based gating dish
 
 | # | Metric | Derivation (amended 2026-12-18, §11.4 — history-sourced) | WARN if |
 |---|---|---|---|
-| M-SLEEP | deep-sleep share | per wall-hour and cumulative from H1 `+running`/`−running` intervals; whole-run cross-check = H2 realtime-vs-uptime | cumulative < 85 % |
+| M-SLEEP | deep-sleep share | per wall-hour and cumulative from H1 `+running`/`−running` intervals; whole-run cross-check = **H1 awake sum vs H2 uptime (the awake clock; the H2 deep-sleep share is (realtime − uptime)/realtime)** (amended 2026-12-20, v1.0.7, `.specs/bob-v1.0.7-run2-tooling-spec.md`) | cumulative < 85 % |
 | M-AWAKE *(new)* | awake fraction / window shape | per wall-hour `+running` share from H1; verdict carries an `awake_windows` object (count, length distribution, wake-reason histogram) | cumulative > 11 % (the §2.3 48 h budget). Annotative — P1–P3 gate on survival, not on how it survived |
 | M-DRAIN | interval drain | H1 discharge-step durations and level steps, with the `volt=` trace where recorded; per-hour level-step count and volt slope | any soak-hour with ≥ 3 level steps (≈ ≥ 3 pt/h) confirmed by volt slope ≥ 75 mV/h (storm signature); level-only speed-ups are gauge-flagged instead |
 | M-WL | wakelock deltas | per wall-hour held-s and counts per tag reconstructed from H1 `+wake_lock`/`−wake_lock` events (tags un-stripped — sidesteps the §2.6/RK-6 rollup); corroborated by the pre/post-header `/proc/interrupts` and kpd drop-counter deltas | tripwire table §5.1 |
@@ -753,6 +755,12 @@ all asserted in N2 test 1.
   break the ≤ 11 % awake budget at any cadence ≤ 4 h), the run-1 regime (convicted),
   device-side daemon (changes the system under test), ping/ARP liveness monitoring (itself an
   uncharacterized wake channel), routine mid-run reads (restart-the-sampler ambiguity).
+- **ADR-v106-G** *(amendment-log row, added 2026-12-20, v1.0.7)* — the H2 awake convention is
+  corrected to **uptime = awake** in this spec (§4.2 storage text + §4.3 M-SLEEP row above);
+  run 2 (52 h 20 m, 0.73 % awake, radio auto-off at +18 m 21 s, revival at 2 %) exposed the
+  inverted wording and the sampler's `ms`→minutes parsing defect. Normative design, decision
+  records and the radio-down gate amendment (§9.4–§9.6 of the gate doc) live in
+  `.specs/bob-v1.0.7-run2-tooling-spec.md`; no other section of this spec is changed by it.
 
 ---
 

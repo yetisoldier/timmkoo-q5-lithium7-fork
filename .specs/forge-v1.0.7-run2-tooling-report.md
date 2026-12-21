@@ -214,3 +214,125 @@ pinned `"0-5"`; D1e's `INCOMPLETE` keeps the existing class enum;
 `history.control` (compact offset lists + time-mark count) is exposed on the
 verdict's history object in revival mode so the D1c discontinuity test has
 data; late-contact's P2 anchor is the first online row at/after t0+48 h.
+
+## M5 — gate amendment, consistency lines, release note, CURRENT-STATUS, closure prep (§7, §10, §11)
+
+Changes:
+
+- `docs/validation/soak-gate-48h.md` → **v1.0.7** (title line + the ten §7
+  items, every amended passage carrying "(amended 2026-12-20, v1.0.7)"):
+  1. §1.1 stance rewritten (unchanged v1.0.5/D47 images; the three tooling
+     repairs; the **radio-down amendment** — radio off ~18 min after unplug
+     despite `policy=0`, retry expected to exhaust, the §9 revival history is
+     the normal terminal observation channel; TEST-until-PASS; run-2 closed
+     FAIL-exhaustion, no tripwire ⇒ designs stay armed).
+  2. §4.3 H2 row: cross-check wording corrected to H2 `uptime` (the awake
+     clock), deep-sleep share formula stated, old wording quoted in the
+     amendment trail.
+  3. §4.5 inventory: the revival battery dump + the canonical-sampler commit
+     pin added.
+  4. §5.1 FAIL-exhaustion row: the full §5.1 amendment text appended verbatim
+     ("…ALWAYS classifies via §9… the gauge is a witness, not a defense").
+  5. §6 M-SLEEP row: "H1 awake sum vs H2 uptime; M-SLEEP share from H2 =
+     (realtime − uptime)/realtime".
+  6. §9 rewritten for the radio-down profile: §9.1/§9.2 (revival battery dump
+     added), §9.3 the five D1 rows as a normative table, **§9.4** the
+     radio-down observation profile (measurements; policy=0 recorded-but-not-
+     holding; no keep-radio-up change authorized; retry still runs; operator
+     present at the hard stop, "means minutes, not hours"), **§9.5** the
+     alive/late-contact case (P1 from frozen H2 realtime; answered-pull P2;
+     charge-full reset annulment; the 100 %-before-pulls hazard; classes),
+     **§9.6** what a radio-down run can earn ("a dead device cannot PASS").
+  7. §13 rewritten around the canonical in-repo sampler + commit pin.
+  8. §14 skeleton: `h2` corrected (uptime 10368 / awake 10368 / asleep
+     162432 in the skeleton's own story numbers) + `h2_asleep_s`;
+     `history.termination: null` shown; new §14.1 with the `revival`/`death`
+     blocks per §5.6.
+  9. §15: the revival invocation added with the mode-flag rules.
+  10. §12 evidence box: the run-2 line ("Do not wait for the radio at the end
+      window; plan the revival capture.").
+  Plus two consistency touches the same amendment trail covers (§3 phase C/D
+  step wording for the canonical sampler; §16 references) — see deviations.
+- `.specs/bob-v1.0.6-power-soak-spec.md`: the two inverted-convention
+  sentences amended to the uptime-is-awake wording (§4.2 H2 storage text line
+  ≈ 387 and the §4.3 M-SLEEP row ≈ line 434), each with the
+  "(amended 2026-12-20, v1.0.7)" trail pointing at the v1.0.7 spec; one
+  amendment-log row added (see deviations for the exact placement).
+- `docs/releases/v1.0.7.md` — **new**, mirroring v1.0.6's structure: TEST
+  build; the image table copied verbatim from `manifests/release-v1.0.5.json`
+  (verified against the manifest); "nothing to flash"; change summary =
+  analyzer repair, canonical sampler, revival classification, gate amendment,
+  run-2 closure; proven/unknown matrix (48 h soak: **run 2 FAIL-exhaustion;
+  still no PASS**; the first real-artifact analyzer run proven); the
+  `h2_awake_s` semantics break flagged in Known Limitations; tripwire status
+  (armed, not implemented); run-3 regime unchanged.
+- `CURRENT-STATUS.md` — new dated v1.0.7 block at the top in the v1.0.6 block
+  style (tooling/gate delta, the four defects, the radio-down amendment, run 2
+  FAIL-exhaustion, no tripwire, run 3 unchanged; TEST).
+- **Run-2 closure prepared (§10), explicitly NOT closing** per the task
+  constraint (Hera supplies the P3 ≥ 90 % row):
+  - Committed now, all analyzer-lint and grep-gate clean:
+    `docs/validation/v1.0.5-soak-run2-2026-12-20-history.txt` (sanitized H1),
+    `…-header.txt` (sanitized H2), `…-charging-phase.csv` (final), 
+    `…-endwindow-attempts.txt` (24 attempts + hard stop, device address
+    aliased to `<device>:5555`), `…-run-header.json`, and
+    `…-battery-revived.txt` (the sanitized revival `dumpsys battery` dump).
+  - `docs/validation/v1.0.5-soak-run2-2026-12-20.md` updated per §10 item 7:
+    the final `FAIL-exhaustion` classification with the §5.6 field-by-field
+    table (span, evidence, sliced awake, cross-check −44.0 s ⇒ the first real
+    cross-check pass, band 0-5, annotative survival, terminal walls, death
+    window, slice 497→450, tripwires), the tooling-defects section kept with
+    per-defect v1.0.7 fix pointers, the "no firmware change follows" statement
+    retained verbatim, the committed-artifact inventory, and the
+    **exactly-two-files-remaining** closure procedure (commit the final
+    post-recharge.csv, run the documented invocation to produce the verdict
+    JSON with `p3.status: "pass"`).
+  - Deferred to the closure commit: `…-post-recharge.csv` (final, ≥ 90 %
+    row) and `…-verdict.json`. Nothing else waits on the P3 row.
+
+Verified for M5: `git diff --stat manifests/ patches/` empty (images untouched,
+nothing built); §4.4 grep gate clean over every new/changed validation
+artifact (the only repository hits are the run-1 CSV's pre-existing
+allow-listed placeholder identifiers); the analyzer lint clean on all five
+committed run-2 inputs (`app_id`/MAC/IPv4/SSID); suite still **50 passed**.
+
+## What remains once the P3 ≥ 90 % row lands (for Hera/Karen)
+
+1. Commit `docs/validation/v1.0.5-soak-run2-2026-12-20-post-recharge.csv`
+   (the final CSV, with the ≥ 90 % charging row appended by the canonical
+   sampler; keep the two recorded low-level rows as captured — history is not
+   rewritten).
+2. Run the invocation quoted in the run-2 record's "What remains" section to
+   write `docs/validation/v1.0.5-soak-run2-2026-12-20-verdict.json` and commit
+   it. Expected verdict: the same `FAIL-exhaustion` verdict verified in M4
+   with `p3.status: "pass"` (and `p3.level_pct`/`p3.ts` filled).
+3. Sanity: analyzer lint + §4.4 grep clean on the two new files.
+4. Optionally drop the "P3 — sampling state at amendment time" section of the
+   record or fold it into the Result table (editorial).
+
+## Deviations from the spec (each with a reason)
+
+| # | Deviation | Reason |
+|---|---|---|
+| D1 | v1.0.6 spec amendment-log row added as bullet `ADR-v106-G` in §10's ADR index rather than a tabular row | The v1.0.6 spec tracks its amendments in that ADR index (its 2026-12-18 addendum is `ADR-v106-F` there); no separate "amendment-log table" exists to append to. Functionally identical: one dated row pointing at the v1.0.7 spec. |
+| D2 | Gate doc edits beyond the ten §7 items: §3 phase C/D step wording (canonical-sampler commit pin; revival set replaces end-window CSVs when the window exhausts), §4.1 tail sentence ("cross-checked in H2 against uptime"), §16 references | Same defect class as the listed items (stale inverted-H2/inverted-sampler-copy prose); leaving them would contradict the amended §4.3/§13. Every added passage carries the same "(amended 2026-12-20, v1.0.7)" marker per the doc's style rule. |
+| D3 | `v1.0.5-soak-run2-2026-12-20-run-header.json` committed verbatim, keeping bare version strings (`v1.0.5`, `soak-gate-48h v1.0.6`) that the analyzer's package-shaped `app_id` pattern flags | Precedent: the committed run-1 record (`v1.0.5-soak-run1-2026-12-16.json`) carries the same strings and was accepted. The lint gate applies to the analyzer's input artifacts and verdict (which lint clean); version strings are metadata, not app identifiers, and rewording them would falsify the recorded build/schema values. Noted for Karen's §13 review. |
+| D4 | Revival-mode verdict exposes `history.control` (shutdown/start offset lists + time-mark count) | The D1c discontinuity rule and the D1e SHUTDOWN-record fallback read the full control lists, but `evaluate_revival()`'s spec signature carries only `history_object`; exposing the compact lists there keeps the signature verbatim. The offsets also appear in `termination`, so nothing new leaves the analyzer numerically. (Recorded already in M4; repeated here as it is a JSON-shape extension.) |
+| D5 | Band strings `5-20` / `20-100` / `unknown` beyond the pinned `0-5` | The spec pins only run-2's band value; the other death cases (D1b–D1e) need a band field by the §5.6 shape. Choices documented in the report's M4 section. |
+| D6 | Late-contact with an un-answerable P2 anchor yields `INCOMPLETE` instead of an unspecified class | §5.6's late-contact table covers P2 pass/fail only; an unevaluable P2 with a passing P1 must not read PASS or FAIL-stability. `INCOMPLETE` is in the existing enum (§5.7: revival mode emits subsets of existing classes). Reason line explains it. |
+| D7 | `--death-procedure/--late-contact` combined with `--exp-s1`/`--legs` → exit 1 | CLI hygiene: two mutually incompatible evaluation modes must not silently drop one. The spec validates revival-mode flag conflicts but does not enumerate this combination. |
+| D8 | The two §12 "derived-shape" tests (`test_death_procedure_mid_band`, `test_death_procedure_discontinuity`) build their variants from the death fixture pack in `tmp_path` | §9.1's fixture list is exhaustive (death + late-contact packs only); deriving the 12 %-level and crash-shaped variants keeps the committed fixture tree exactly as specified while still pinning the D1b/D1c rows. |
+| D9 | Closure commit intentionally NOT performed (two artifacts + one command deferred) | Task instruction: Hera supplies the P3 ≥ 90 % row; per gate §15/§5.1 the record must not close while P3 is `not-evaluated`. §10's closure files are otherwise prepared and the record documents the exact remaining steps. |
+
+## Final state
+
+- Branch `m7-wifi-rejoin`, six commits (M1–M5 + Bob spec follow-up below none
+  — the `bob-*` spec/task/report files remain untracked by design, as they
+  are Bob's documents).
+- `env -u PYTHONPATH python3 -m pytest tests/soak -q` → **50 passed** (29
+  pre-existing regression pins untouched and green after every milestone;
+  `evaluate()`, EXP-S1, A-SILENCE and the privacy lint code untouched).
+- Real run-2 artifacts verify: §5.6's death verdict reproduces field-for-field
+  (see M4 table) and is deterministic across repeat runs.
+- `git diff --stat manifests/ patches/` empty; no images built; stdlib-only;
+  single-file analyzer preserved (plus the new canonical sampler file).

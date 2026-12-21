@@ -1,4 +1,4 @@
-# Q5 Lithium 7 — 48-hour soak gate (v1.0.6)
+# Q5 Lithium 7 — 48-hour soak gate (v1.0.7)
 
 Normative operating procedure for the controlled 48-hour battery/stability soak.
 This document is the operator-facing rewrite of §4 of
@@ -7,12 +7,15 @@ the two ever disagree. The verdict tool is `tests/soak/soak_analyze.py`.
 
 Related records:
 
-- Release note: `docs/releases/v1.0.6.md` (v1.0.6 is a tooling/gate delta; no
-  image change).
-- Specification: `.specs/bob-v1.0.6-power-soak-spec.md` (§4, §5, §11).
+- Release notes: `docs/releases/v1.0.6.md` and `docs/releases/v1.0.7.md`
+  (tooling/gate deltas; no image change).
+- Specification: `.specs/bob-v1.0.6-power-soak-spec.md` (§4, §5, §11);
+  tooling-repair amendment: `.specs/bob-v1.0.7-run2-tooling-spec.md`.
 - Run-1 evidence and regression fixture:
   `docs/validation/q5-soak-samples-run1-2026-12-16.csv`,
   `docs/validation/v1.0.5-soak-run1-2026-12-16.json`.
+- Run-2 record: `docs/validation/v1.0.5-soak-run2-2026-12-20.md`
+  (amended 2026-12-20, v1.0.7).
 
 ## 1. Purpose and scope
 
@@ -31,16 +34,27 @@ The on-device `batterystats` history ring is the recorder. This is the only
 observation profile compatible with the measured sampler cost (see the evidence
 box in §12).
 
-### 1.1 v1.0.6 stance
+### 1.1 stance (amended 2026-12-20, v1.0.7)
 
-- v1.0.6 ships **byte-identical v1.0.5/D47 boot, system and logo images**. There
-  is nothing to flash.
-- v1.0.6 adds **measurement tooling only**: this protocol, the analyzer, its
-  tests and fixtures, and identifier redaction of the existing evidence.
-- The release remains **TEST** until the gate (as amended on 2026-12-18) passes.
+- The gate runs on **byte-identical v1.0.5/D47 boot, system and logo images**.
+  There is nothing to flash; v1.0.6 and v1.0.7 are both tooling/gate deltas.
+- v1.0.7 adds **repairs to the measurement tooling and this protocol only**:
+  one shared `Time on battery` duration grammar (the canonical sampler
+  `tests/soak/pull_v2.py` imports it), corrected H2 awake semantics
+  (**uptime IS the awake clock**), and the death classes of §9 are now coded
+  in the analyzer's revival mode (`--revival --death-procedure` /
+  `--late-contact`).
+- **The radio-down amendment** (run-2 evidence): an idle Q5 disables its Wi-Fi
+  ~18 min after unplug despite `wifi_sleep_policy=0`, so under the
+  zero-contact profile the end-window retry is expected to exhaust and the
+  **§9 revival history is the normal terminal observation channel**, not an
+  exception path (§9.4). "First convenience" for the revival capture means
+  minutes after the hard stop.
+- The release remains **TEST** until a gate attempt passes.
 - No firmware work follows from a run unless a tripwire fires (§8). The armed
   designs in the spec exist so a fired tripwire becomes a build step, not a
-  design exercise.
+  design exercise. Run 2 closed `FAIL-exhaustion` with **no tripwire fired**:
+  the D48/W4/OQ-3 designs stay armed, not implemented.
 
 Run 1 is historical evidence, not a gate attempt under this protocol. It
 classifies as `INVALID_START` (started at 72 %) **and** `FAIL-exhaustion`, and
@@ -58,7 +72,7 @@ header and make the run non-reproducible even when they do not invalidate it.
 | S-START-1 | Full charge, evidenced | Device charges on AC to `level == 100` **and** either `status == 5` (FULL) or `voltage ≥ 4150 mV` sustained across two consecutive charging samples. Capture `dumpsys batterystats --charged` to the run record **before** unplug. |
 | S-START-2 | Unplug anchoring | Issue `dumpsys batterystats reset` on the **final charging-phase poll, ≤ 5 min before unplug**. There is no adb contact after unplug. Record the reset timestamp and the unplug wall time: **t0 = unplug wall time**. The soak clock is the post-reset on-battery `realtime` read at end-window pulls, cross-checked against wall clock. A continuous run requires `|(wall_pull − t0) − realtime| ≤ 5 min`; a larger divergence is `INVALID-CLOCK`, except `realtime ≪ wallΔ` with a truncated history tail, which is the death signature and classifies `FAIL-exhaustion`. `/proc/uptime` and the CSV uptime column are never used for duration or sleep. |
 | S-START-3 | Declared runtime configuration | Record in the run header: `settings get global wifi_sleep_policy` (normalize to **0** once at setup if it reads otherwise — one authorized setup step); Wi-Fi associated on the home network; BT state as found (no change); zram active as shipped; modem lockdown as shipped; ADB state as shipped; screen off for the whole run. **No second-AP, rejoin, camera, audio or input testing inside the soak window** (test isolation; run 1's window followed a full settings/recovery session and contaminated counters). |
-| S-START-4 | Observation profile fixed before unplug | **Charging phase:** the 9-column sampler at 30-min cadence may run freely; contact while charging cannot corrupt the on-battery clock or doze behaviour. Log `sampler_connect_s`. **Final charging poll:** perform the reset (S-START-2), write the run header, stop the sampler. **Unplug → end window:** zero host-initiated contact — no adb, no ping/ARP, no device-addressed network stimulus (R-INSTR, §11). The history ring is the recorder (≈ 28 KB of the 256 KB ring for 48 h). **End window:** one adb attempt per 10 min from t0+172800 s until first success, latest t0+52 h (t0+52 h exhaustion ⇒ death procedure, §9). The **first command** of the first successful pull is the history capture (H1). **P2 grace pulls** at first-success +30 min and +60 min. A sanitized copy of the sampler script is committed with the run record. |
+| S-START-4 | Observation profile fixed before unplug | **Charging phase:** the 9-column sampler at 30-min cadence may run freely; contact while charging cannot corrupt the on-battery clock or doze behaviour. Log `sampler_connect_s`. **Final charging poll:** perform the reset (S-START-2), write the run header, stop the sampler. **Unplug → end window:** zero host-initiated contact — no adb, no ping/ARP, no device-addressed network stimulus (R-INSTR, §11). The history ring is the recorder (≈ 28 KB of the 256 KB ring for 48 h). **End window:** one adb attempt per 10 min from t0+172800 s until first success, latest t0+52 h (t0+52 h exhaustion ⇒ death procedure, §9). The **first command** of the first successful pull is the history capture (H1). **P2 grace pulls** at first-success +30 min and +60 min. A sanitized copy of the sampler script is committed with the run record only when the run deviated from the canonical `tests/soak/pull_v2.py`; otherwise the run header records that script's commit id (§13; amended 2026-12-20, v1.0.7). |
 | S-START-5 | Quiescence and radio silence | No physical input, no screen-on, no cable events during the soak phase, **and no host-initiated contact of any kind from unplug to the end window**. Any planned interaction ends the run first (start state re-established per S-START-1). Any contact inside the silent window reclassifies the run `OBSERVE` via analyzer rule A-SILENCE. |
 
 The analyzer's automatic start guard (`A-START`) is shape-dependent:
@@ -150,10 +164,14 @@ during the silent window.
 15. **Recharge and P3.** Put the device on charge. Confirm it boots normally and
     reaches `level ≥ 90 %`. Save the recharge evidence. This is P3.
 16. **Close the run record.** File the attempt log, H1/H2, the charging-phase
-    and end-window CSVs, grace pulls, P3 evidence, the sanitized sampler-script
-    copy, and the analyzer verdict JSON. If the two CSV phases are separate
+    and end-window CSVs, grace pulls, P3 evidence, the canonical-sampler commit
+    pin in `run-header.json` (a per-run sanitized copy only on deviation, §13),
+    and the analyzer verdict JSON. If the two CSV phases are separate
     files, record both paths in the invocation.
     Do not close a run while the verdict says `P3: not-evaluated`.
+    When the end window exhausted, the death/revival capture set (§9.2) and
+    the revival invocation (§15) take the place of the end-window CSVs
+    (amended 2026-12-20, v1.0.7).
 
 ## 4. What is logged
 
@@ -194,8 +212,8 @@ by `ts_epoch`. A v2 run is recognised when any supplied file carries
 
 During the soak the record is H1, not CSV. Per-hour awake fractions are derived
 from H1 `+running`/`-running` transitions, a finer channel than the retired
-60-min CSV pairs. Whole-run totals are cross-checked in H2 against
-`realtime − uptime`.
+60-min CSV pairs. Whole-run totals are cross-checked in H2 against `uptime`
+(the awake clock) (amended 2026-12-20, v1.0.7).
 
 ### 4.2 Sidecars
 
@@ -213,8 +231,8 @@ end-window and grace pulls only. Best-effort by permission, each contains:
 
 | Artifact | Path | Content |
 |---|---|---|
-| H1 | `<run>/batterystats-history.txt` | The `dumpsys batterystats --history` text. First command of the first successful end-window pull, and the first command on any post-revival contact before level reaches 100 %. |
-| H2 | `<run>/batterystats-header.txt` (or equivalent) | The full `dumpsys batterystats` header block from the same pull: final realtime/uptime totals and the discharge-step table. The analyzer cross-checks H1's computed awake sum against H2 `realtime − uptime` (implementation-defined, annotative tolerance of 120 s or 5 % of H2 awake; a mismatch only adds a reason line and never changes the verdict). |
+| H1 | `<run>/batterystats-history.txt` | The `dumpsys batterystats --history` text. First command of the first successful end-window pull, the first command on any post-revival contact before level reaches 100 %, and the capture that closes a death case (§9). |
+| H2 | `<run>/batterystats-header.txt` (or equivalent) | The full `dumpsys batterystats` header block from the same pull: final realtime/uptime totals and the discharge-step table. The analyzer cross-checks H1's computed awake sum against **H2 `uptime` — the awake clock**; the deep-sleep share is `(realtime − uptime)/realtime` (implementation-defined, annotative tolerance of 120 s or 5 % of H2 awake; a mismatch only adds a reason line and never changes the verdict). (Amended 2026-12-20, v1.0.7: was "against H2 `realtime − uptime`" — that difference is the deep-sleep share, not awake.) |
 
 The history ring holds a reset-anchored 48 h soak comfortably: ≈ 28 KB of the
 256 KB ring (≈ 11 %), about 8× margin. Continuity is asserted by the analyzer
@@ -262,9 +280,14 @@ A complete run record contains:
 - the pre-unplug `dumpsys batterystats --charged` capture;
 - the pre/post `/proc/interrupts` and kpd drop-counter snapshots used by
   M-WL/T-K1 as corroborating channels;
-- the sanitized sampler script (see §13);
+- the canonical sampler commit pin (v1.0.7): the `run-header.json` records the
+  commit id of `tests/soak/pull_v2.py`; a sanitized per-run sampler copy is
+  committed only when the run deviated from the canonical script (§13);
 - `samples.csv`, `sidecars/` (including `run-header.json`), H1, H2;
 - the end-window attempt log, the two grace pulls, the recharge/P3 evidence;
+- **the revival battery dump** (`dumpsys battery` at first revived contact,
+  §9 — added 2026-12-20, v1.0.7): `--revival` input of the death/late-contact
+  invocation;
 - the analyzer verdict JSON, and the EXP-S1 verdict if the pre-gate experiment
   was run.
 
@@ -275,7 +298,7 @@ A complete run record contains:
 | Class | Meaning |
 |---|---|
 | `PASS` | P1 and P2 pass, artifacts are privacy-clean, and P3 evidence is recorded. Tripwires are reported separately; they do not turn a PASS into a FAIL. |
-| `FAIL-exhaustion` | The device died before P1: the history tail ends mid-run and revival is at ≈ 0–5 %. Death before P1 is `FAIL-exhaustion` regardless of the last level shown: the gauge is a witness, not a defense. End-window exhaustion at t0+52 h opens the death procedure and is classified from the history tail, not assumed. |
+| `FAIL-exhaustion` | The device died before P1: the history tail ends mid-run and revival is at ≈ 0–5 %. Death before P1 is `FAIL-exhaustion` regardless of the last level shown: the gauge is a witness, not a defense. End-window exhaustion at t0+52 h opens the death procedure and is classified from the history tail, not assumed. (Amended 2026-12-20, v1.0.7.) In the zero-contact profile the end-window pull can be impossible by construction (radio auto-off, §9.4); such a run ALWAYS classifies via §9 from the revived history. Death before evidence contact with revival in the 0–5 % band is FAIL-exhaustion **even when the history proves ≥ 48 h on battery**; that survival evidence is annotative (`death.survived_required_s`), never a PASS path. **The gauge is a witness, not a defense.** |
 | `FAIL-stability` | The device reached P1 but did not keep answering (missing or non-advancing grace pull), or revived at > 20 % with a session/boot discontinuity. |
 | `INVALID-<rule>` | The process was broken at setup: `INVALID_START` (charge/start state), `INVALID-CLOCK` (clock divergence beyond 5 min that is not the death signature), or `INVALID-ABORT` (operator aborted for cell safety). Evidence is recorded, but nothing is concluded about the device. |
 | `OBSERVE` | Setup was valid, but the observation channel itself intruded: a host-initiated contact occurred inside the silent window. Evidence is retained; P1–P3 are annulled; there is no PASS. |
@@ -355,7 +378,7 @@ Annotative metrics recorded by the analyzer, never gating P1–P3 in v1.0.6:
 
 | Metric | Derivation | Warning band |
 |---|---|---|
-| M-SLEEP | Deep-sleep share per wall-hour and cumulative from H1 `±running`; whole-run cross-check H2 `realtime − uptime`. | Cumulative < 85 %. |
+| M-SLEEP | Deep-sleep share per wall-hour and cumulative from H1 `±running`; whole-run cross-check reads **H1 awake sum vs H2 `uptime`**, and the M-SLEEP share from H2 = `(realtime − uptime)/realtime` (amended 2026-12-20, v1.0.7). | Cumulative < 85 %. |
 | M-AWAKE | Awake fraction per wall-hour from H1, plus an `awake_windows` object (count, length distribution, wake-reason histogram). | Cumulative > 11 % (the 48 h budget). |
 | M-DRAIN | H1 discharge-step durations and level steps, with `volt=` trace where recorded; per-hour level-step count and volt slope. | Any soak hour with ≥ 3 level steps and \|volt slope\| ≥ 75 mV/h (storm signature); level-only speed-ups are gauge-flagged instead. |
 | M-WL | Per-wall-hour held seconds and counts per tag from H1 `+wake_lock`/`−wake_lock` (tags un-stripped). The run record's pre/post `/proc/interrupts` and kpd drop-counter snapshots are operator corroboration; the analyzer does not parse them. | Tripwire table §8. |
@@ -418,30 +441,102 @@ the drain defect is declared *not reproduced under controlled conditions*, and
 the D48/W4/OQ-3 armed designs are archived with the spec. An OBSERVE run cannot
 invoke this rule because it has no PASS.
 
-## 9. Death and revival
+## 9. Death and revival — amended for the radio-down profile (2026-12-20, v1.0.7)
 
 If no end-window attempt succeeds through t0+52 h, the run has exhausted the
-protocol. Do not declare a silent failure.
+protocol. **This is the expected path on this build** (§9.4); under the
+zero-contact profile the revived history is the normal terminal observation
+record, not an exception. Do not declare a silent failure.
 
-1. **Recharge at first convenience.**
+### 9.1 Trigger (unchanged)
+
+No end-window success by t0+52 h (`no-success-by-hard-stop`).
+
+### 9.2 Capture rules (unchanged, plus the revival battery dump)
+
+1. **Recharge at first convenience** — minutes, not hours: run 2 lost the
+   device to natural depletion 20 min after the hard stop.
 2. **Revive, then capture history before level reaches 100 %.** The first
    contact after revival must be `dumpsys batterystats --history`, issued
    **before the level reaches 100 %**. A charge-full auto-reset would erase the
    evidence. Save it as H1 before anything else.
-3. **Classify from the history tail:**
-   - history tail ending mid-run and revival at ≈ 0–5 % ⇒ `FAIL-exhaustion`;
-     death window = [last history event, run end];
-   - revival at > 20 % with a session/boot discontinuity ⇒ `FAIL-stability`;
-     collect `expdb`/last-kmsg evidence if any (this platform's `expdb`
-     previously yielded the D38 panic) and escalate to Bob;
-   - end-window contact failures with the device provably alive (host-side
-     network incident) are annotated and absorbed by the retry protocol.
-4. **Death before P1 is `FAIL-exhaustion`** regardless of the last level shown.
-   The gauge is a witness, not a defense.
+3. **Capture the revival battery dump**: `dumpsys battery` at first revived
+   contact, before any meaningful charge has accumulated. It is the
+   `--revival` input of the death/late-contact invocation and one of the four
+   §9.3 classification channels (added 2026-12-20, v1.0.7).
+4. **Evaluate with the revival invocation** (§15), `--death-procedure` or
+   `--late-contact` per the device's state at first contact.
 
-The charge-full auto-reset guard is the reason the first post-revival command
-is history, not a status check. A status check is cheap and safe only after H1
-is on the host.
+### 9.3 Classification bands (normative — verbatim the analyzer's D-rows)
+
+| # | Condition | Class | Notes |
+|---|---|---|---|
+| D1a | revival level ≤ 5 % | `FAIL-exhaustion` | §9.3 exhaustion band; run 2 (2 %) landed here. |
+| D1b | 5 % < level ≤ 20 % | `FAIL-exhaustion` + escalation reason | The gap band closes conservatively: the device died before evidence contact; the reason line records the ambiguity and routes to operator/Bob review. |
+| D1c | level > 20 % with discontinuity (a `START` record with no earlier `SHUTDOWN` in the control list) | `FAIL-stability` | Crash-shaped revival; collect `expdb`/last-kmsg evidence if any (this platform's `expdb` previously yielded the D38 panic). |
+| D1d | level > 20 % without discontinuity | `FAIL-stability` + conflict reason | "Device died before contact yet revived above 20 %" contradicts the exhaustion narrative; escalate. |
+| D1e | level unreadable (unparseable dump) | `FAIL-exhaustion` iff the H1 tail shows level 000 or a `SHUTDOWN` record, else `INCOMPLETE` | Evidence-degraded fallback, explicit in the verdict reasons. |
+
+Death window = [last on-battery history event, revival START] — emitted as
+`annotations.death_window = [tail_wall_ts, revival_wall_ts]`. **Death before
+P1 is `FAIL-exhaustion`** regardless of the distance travelled: survival
+evidence beyond 48 h is annotative (`death.survived_required_s`), never a
+PASS path. The gauge is a witness, not a defense.
+
+### 9.4 The radio-down observation profile (new, v1.0.7)
+
+Measurements from run 2: the Wi-Fi supplicant was disabled for **99.4 %** of
+the soak; the framework turned Wi-Fi off at **+18 min 21 s** after unplug
+despite the authorized `wifi_sleep_policy=0` write. Conclusions:
+
+- `wifi_sleep_policy=0` is recorded at setup as before, but it is **known not
+  to hold the radio on this build**. Do not read its presence as a promise.
+- **No further keep-radio-up setup change is authorized**: none is known to
+  exist on this ROM, and any stronger mechanism (a wakelock, a WifiLock, a
+  framework toggle) is either firmware work reserved for the tripwire path
+  (§8) or an on-device software change that violates S-START-3's as-shipped
+  quiescence and contaminates the very sleep record under measurement.
+- The end-window retry loop **still runs as written** (§3, phase D): it is
+  cheap and harmless, and would succeed immediately on any build whose radio
+  survives the idle soak.
+- **Operator presence at the hard stop is now a checklist item.** Be present
+  at t0+52 h and run the §9.2 revival capture **immediately** when the
+  window exhausts — "first convenience" means minutes, not hours (run 2's
+  device depleted 20 min after the stop and the revival capture was made
+  110 min after it by the watcher).
+
+### 9.5 The alive case — late contact (new, v1.0.7)
+
+The device was alive at the operator's return but only answered after
+plug-in (radio returns ≈ 90 s after the cable, run-2 revival observation;
+the on-battery clock freezes at plug-in):
+
+1. **Plug in.** History first as always (§9.2 order), then the pulls.
+2. **P1** spans from H2 realtime (frozen at plug-in) ≥ 172800. A wall
+   cross-check against plugged-in rows is meaningless (the clock is frozen)
+   — the analyzer emits `clock_check: "not-evaluated"`, never a clock
+   verdict.
+3. **P2** = two pulls at first-contact +30 min and +60 min (±10 min) that
+   **answer** with non-decreasing realtime (≥ previous − 60 s). Strict
+   advancement cannot be required while charging. A charge-**full**
+   auto-reset between pulls (realtime drops ≫ 600 s) annuls the realtime
+   criterion for the remaining pulls; answerability is still required.
+4. **Operator hazard, documented:** complete H1 + H2 + both grace pulls
+   **before the charge reaches 100 %** — the auto-reset erases the run's
+   totals.
+5. Classes: P1 + P2 pass ⇒ `PASS`; P1 pass + P2 fail ⇒ `FAIL-stability`;
+   P1 fail ⇒ `FAIL-exhaustion` (plugged before 48 h — not a 48 h run).
+   `INVALID` classes join via A-START as usual.
+
+### 9.6 What a radio-down run can earn (new, v1.0.7)
+
+All existing classes remain reachable, keyed on the device's state at first
+post-stop contact: **alive** ⇒ `PASS` / `FAIL-stability` possible (§9.5);
+**dead** ⇒ `FAIL-exhaustion` (revival ≤ 20 %) / `FAIL-stability`
+(> 20 % with a boot discontinuity) per §9.3; `INVALID*`, `OBSERVE` and
+`REDACT_REQUIRED` behave exactly as before. Radio-down alone caps nothing:
+a dead device cannot PASS, and an alive device is judged on its own pulled
+evidence.
 
 ## 10. EXP-S1 pre-gate experiment
 
@@ -572,18 +667,28 @@ What the evidence means, in operator terms:
   are measured, not assumed.** That is why the gate is zero-contact and why
   EXP-S1 is the only sanctioned way to measure a sampler effect.
 
-## 13. Sampler script copy
+**Run 2 (2026-12-20), added 2026-12-20, v1.0.7:** idle zero-contact Q5 —
+99.3 % deep sleep over 52 h 20 m; radio off at +18 m 21 s despite
+`policy=0`. Do not wait for the radio at the end window; plan the revival
+capture.
 
-Every run record must include a **sanitized copy of the sampler script** used
-for the charging phase (and, when applicable, EXP-S1 leg B). The copy is
-committed with the run, not merely referenced by path, so the exact code that
-produced the rows is auditable later.
+## 13. Sampler script copy (amended 2026-12-20, v1.0.7)
 
-- Sanitize first: no hostnames, IPs, serials, device aliases or credentials.
-- The script remains the sanctioned producer for charging-phase and end-window
-  rows; its 9-column output is the legacy shape the analyzer ingests.
-- After EXP-S1 leg B, the paused run-1 sampler must not resume as soak
-  instrumentation. Its only remaining sanctioned use was that leg.
+The canonical v2 sampler lives **in the repository** as
+`tests/soak/pull_v2.py` (ADR-v107-D). A run records that file's **commit id**
+in `run-header.json`; a sanitized per-run copy of the script is committed
+only when a run deviated from the canonical script, and then the diff is
+committed too. This closes the hole that let the unversioned run-2 copy ship
+the `ms`→minutes parsing defect while §13's audit intent is preserved: the
+canonical code is reviewable before a run and its grammar is pinned by
+`tests/soak/test_pull_v2.py` and the analyzer's shared
+`parse_time_on_battery` (one grammar, one test surface).
+
+- Sanitize any per-run copy first: no hostnames, IPs, serials, device aliases
+  or credentials.
+- The remaining pre-v1.0.6 note stands: the run-1 9-column sampler must not
+  resume as soak instrumentation; EXP-S1 leg B was its only sanctioned use.
+- The P3 recharge loop and any host copies switch to the repo script by path.
 
 ## 14. Verdict JSON skeleton
 
@@ -595,6 +700,10 @@ verdict.
 `observe_evidence` is present only when the run class is OBSERVE; it is shown
 empty here. `exp_s1` is the separate document produced by `--exp-s1` and copied
 into the run record; it is not produced by the gate invocation itself.
+`(amended 2026-12-20, v1.0.7)`: `h2` carries `h2_asleep_s` and its
+`h2_awake_s` is the **uptime** total (the awake clock); `history` gains a
+`termination` object when control records exist; top-level `revival` and
+`death` blocks appear in the §9 revival invocation.
 
 ```json
 {
@@ -678,6 +787,7 @@ into the run record; it is not produced by the gate invocation itself.
     "events": 145,
     "wake_windows_count": 72,
     "wake_lock_tags": ["..."],
+    "termination": null,
     "awake": {
       "total_s": 10368.0,
       "fraction_pct": 6.0,
@@ -693,8 +803,9 @@ into the run record; it is not produced by the gate invocation itself.
   "h2": {
     "path": ".../batterystats-header.txt",
     "h2_realtime_s": 172800,
-    "h2_uptime_s": 162432,
+    "h2_uptime_s": 10368,
     "h2_awake_s": 10368.0,
+    "h2_asleep_s": 162432.0,
     "h1_awake_s": 10368,
     "delta_s": 0.0,
     "crosscheck_ok": true
@@ -741,6 +852,51 @@ For an OBSERVE verdict, `run_class` is `OBSERVE`, `run_classes` starts with
 values move to `p1_measured`/`p2_measured`/`p3_measured`, and
 `observe_evidence` is non-empty.
 
+### 14.1 Revival-mode blocks (added 2026-12-20, v1.0.7)
+
+The §9 invocation (§15) adds top-level `revival` and — in death mode — `death`.
+In death mode `clock_check` is always `"not-evaluated"` and the `p2` row reads
+`{"ok": null, "count": 0, "required": 2, "status": "not-evaluated"}`;
+
+```json
+{
+  "revival": {
+    "mode": "death",
+    "level_pct": 2, "voltage_mv": 3556, "status": 2, "health": 2,
+    "path": ".../battery-revived.txt"
+  },
+  "death": {
+    "revival_level_pct": 2,
+    "revival_voltage_mv": 3556,
+    "band": "0-5",
+    "classification": "FAIL-exhaustion",
+    "survived_required_s": true,
+    "duration_evidence_s": 188400.949,
+    "terminal": {
+      "tail_offset_s": 188400.936,
+      "tail_level_pct": 0,
+      "tail_wall_ts": "2026-12-20T19:29:49-0600",
+      "shutdown_offset_s": 188400.944,
+      "revival_start_offset_s": 188400.975,
+      "revival_wall_ts": "2026-12-20T21:00:15-0600"
+    }
+  },
+  "p1": {
+    "ok": true, "status": "pass", "span_s": 188400.949,
+    "required_s": 172800, "evidence": "revived-h2-realtime",
+    "clock_check": "not-evaluated", "pull_ts": null
+  },
+  "annotations": {
+    "death_window": ["2026-12-20T19:29:49-0600", "2026-12-20T21:00:15-0600"]
+  }
+}
+```
+
+`survived_required_s` is annotative (§5.1/§9.3): a dead device cannot PASS.
+`history.termination` is `{shutdown_offset_s, sliced_at_s,
+revival_start_offset_s, revival_wall_ts}` when the history carries control
+records (revival mode slices the soak metrics at the SHUTDOWN boundary).
+
 ## 15. Gate invocation
 
 A complete gate verdict is produced with the CSV, H1, H2 and the sidecar
@@ -762,6 +918,26 @@ separately (rows are merged and sorted by `ts_epoch`), or use one combined v2
 file. At least the charging-phase rows are required for v2 A-START; an
 end-window-only input is `INVALID-START-EVIDENCE`.
 
+**Revival invocation (added 2026-12-20, v1.0.7)** — the §9 evaluation, with
+the revival battery dump and the mode flag:
+
+```sh
+python3 tests/soak/soak_analyze.py \
+    --csv <run>/charging-phase.csv \
+    --csv <run>/post-recharge.csv \
+    --history <run>/batterystats-history.txt \
+    --h2 <run>/batterystats-header.txt \
+    --revival <run>/battery-revived.txt --death-procedure \
+    --sidecar-dir <run>/sidecars \
+    --run-id <run-id> \
+    --out <run>/verdict.json
+```
+
+`--death-procedure` when the device was dead at first post-stop contact;
+`--late-contact` when it was alive and answered only after plug-in (§9.5).
+The two are mutually exclusive and each requires `--revival` and `--history`;
+`--revival` without a mode flag is a CLI error (exit 1).
+
 The sidecar directory must contain `run-header.json` (with `t0_unplug_ts`) and
 the per-pull `<ts_epoch>.txt` files. Exit codes: `0` verdict produced, `2`
 `REDACT_REQUIRED`, `1` unreadable input or invalid CLI use.
@@ -776,10 +952,19 @@ alias non-framework package tokens to `<app-N>` and per-app uids (`u0aNN`) to
 - `.specs/bob-v1.0.6-power-soak-spec.md` — §4 (start state, logging, numerics,
   diagnostic), §5 (tripwires, non-response, R-INSTR/OBSERVE), §11 (2026-12-18
   addendum).
-- `tests/soak/soak_analyze.py` — analyzer, CLI, JSON keys, privacy lint.
+- `.specs/bob-v1.0.7-run2-tooling-spec.md` — the v1.0.7 tooling-repair design
+  (defects, ADRs, the §9 coding, milestones) (amended 2026-12-20, v1.0.7).
+- `tests/soak/soak_analyze.py` — analyzer, CLI, JSON keys, privacy lint;
+  `tests/soak/pull_v2.py` — the canonical sampler; `tests/soak/test_pull_v2.py`
+  — the sampler grammar pins.
 - `tests/soak/test_soak_analyze.py` and `tests/soak/fixtures/` — regression
-  pins, including run 1, OBSERVE, EXP-S1 and history-channel fixtures.
-- `docs/releases/v1.0.6.md` — release note for the tooling-only delta.
+  pins, including run 1, OBSERVE, EXP-S1 and history-channel fixtures, and the
+  v1.0.7 death/late-contact fixture packs.
+- `docs/releases/v1.0.6.md` and `docs/releases/v1.0.7.md` — release notes for
+  the tooling-only deltas.
 - `docs/validation/q5-soak-samples-run1-2026-12-16.csv` and
   `docs/validation/v1.0.5-soak-run1-2026-12-16.json` — run-1 evidence and the
   withdrawn `/proc/uptime` claim.
+- `docs/validation/v1.0.5-soak-run2-2026-12-20.md` and the
+  `v1.0.5-soak-run2-2026-12-20-*` artifacts — run-2 evidence under the
+  v1.0.7 radio-down classification.
