@@ -326,9 +326,12 @@ committed run-2 inputs (`app_id`/MAC/IPv4/SSID); suite still **50 passed**.
 
 ## Final state
 
-- Branch `m7-wifi-rejoin`, six commits (M1–M5 + Bob spec follow-up below none
-  — the `bob-*` spec/task/report files remain untracked by design, as they
-  are Bob's documents).
+- Branch `m7-wifi-rejoin`, five milestone commits (M1 `1b9cdc1`, M2 `61e5d5e`,
+  M3 `c73a12a`, M4 `e88b277`, M5 `4772cf9`), each with a targeted `git add`.
+- The v1.0.7 spec/task/design-report files were committed alongside M5 for
+  traceability (repo convention: the v1.0.6 spec was committed the same way;
+  the release docs reference the spec by path). Bob's other `.specs/` files
+  remain untracked, as in previous milestones.
 - `env -u PYTHONPATH python3 -m pytest tests/soak -q` → **50 passed** (29
   pre-existing regression pins untouched and green after every milestone;
   `evaluate()`, EXP-S1, A-SILENCE and the privacy lint code untouched).
