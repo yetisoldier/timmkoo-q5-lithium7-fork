@@ -66,7 +66,16 @@ def main():
     sidecar_dir = sys.argv[3] if len(sys.argv) > 3 else None
 
     t_start = time.monotonic()
-    subprocess.run([ADB, "connect", DEV], capture_output=True, timeout=10)
+    # A missing adb binary must not surface as a raw FileNotFoundError
+    # traceback (validation round 2, I2): the operator gets one clean line
+    # naming the offending binary and no CSV row is written.
+    try:
+        subprocess.run([ADB, "connect", DEV], capture_output=True, timeout=10)
+    except FileNotFoundError:
+        print(f"pull_v2.py: adb binary not found: {ADB} "
+              f"(device destination {DEV}; set ADB and Q5_ADB_DEV in the "
+              "environment); no row written", file=sys.stderr)
+        return 1
     batt = adb("shell", "dumpsys", "battery")
     connect_s = round(time.monotonic() - t_start, 2)
 

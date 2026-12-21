@@ -12,6 +12,8 @@ import runs here -- no adb session, no wall clock.
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -56,3 +58,21 @@ def test_sampler_semicolon_shape() -> None:
     realtime, uptime = pull_v2.parse_time_on_battery(line)
     assert realtime == pytest.approx(188400.949, abs=1e-6)
     assert uptime == pytest.approx(1382.546, abs=1e-6)
+
+
+def test_sampler_missing_adb_clean_error(tmp_path: Path) -> None:
+    """A missing adb binary exits 1 with one clean line, no traceback.
+
+    Validation round 2, I2: the connect call used to surface the raw
+    FileNotFoundError traceback instead of a usable diagnostic.
+    """
+    out_csv = tmp_path / "row.csv"
+    env = dict(os.environ, ADB=str(tmp_path / "no-such-adb"))
+    process = subprocess.run(
+        [sys.executable, str(HERE / "pull_v2.py"), str(out_csv),
+         "missing-adb-probe"],
+        capture_output=True, text=True, env=env, check=False)
+    assert process.returncode == 1, process.stderr
+    assert "adb binary not found" in process.stderr
+    assert "Traceback" not in process.stderr
+    assert not out_csv.exists()

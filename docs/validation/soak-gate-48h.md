@@ -533,10 +533,11 @@ the on-battery clock freezes at plug-in):
 All existing classes remain reachable, keyed on the device's state at first
 post-stop contact: **alive** ⇒ `PASS` / `FAIL-stability` possible (§9.5);
 **dead** ⇒ `FAIL-exhaustion` (revival ≤ 20 %) / `FAIL-stability`
-(> 20 % with a boot discontinuity) per §9.3; `INVALID*`, `OBSERVE` and
-`REDACT_REQUIRED` behave exactly as before. Radio-down alone caps nothing:
-a dead device cannot PASS, and an alive device is judged on its own pulled
-evidence.
+(> 20 % — D1c with a boot discontinuity, D1d without one, where the reason
+line records the conflict and escalates) per the normative §9.3 table
+(D1a–D1e); `INVALID*`, `OBSERVE` and `REDACT_REQUIRED` behave exactly as
+before. Radio-down alone caps nothing: a dead device cannot PASS, and an
+alive device is judged on its own pulled evidence.
 
 ## 10. EXP-S1 pre-gate experiment
 

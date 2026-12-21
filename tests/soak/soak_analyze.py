@@ -247,6 +247,10 @@ _HISTORY_SHUTDOWN_RE = re.compile(r"^\s*(\S+)\s+\(8\)\s+SHUTDOWN\b")
 _HISTORY_START_RE = re.compile(r"^\s*(\S+)\s+\(8\)\s+START\b")
 _HISTORY_TIME_MARK_RE = re.compile(
     r"^\s*(\S+)\s+\(10\)\s+TIME:\s*(\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2})")
+# Spec 5.4 extension (v1.0.7 validation round 2, L1): the event-stream token
+# that records the shutdown when the control record above does not exist on
+# an alternate ROM shape.
+_HISTORY_SHUTDOWN_EVENT_TOKEN = 'stats=0:"shutdown"'
 _EVENT_FAMILY_RE = re.compile(r"event\d+", re.IGNORECASE)
 _STATS_VALUE_RE = re.compile(r'^stats=[^:]*:\"(.*)\"$')
 
@@ -1413,19 +1417,23 @@ def _tripwires(tags: dict, hour_held: dict, hour_wakeups: dict, span: float,
 
 
 def analyze_history(text: str, history_path: Path, utc_offset: str,
-                    slice_at_s: Optional[float] = None
+                    slice_at_s: Optional[float] = None,
+                    slice_source: str = "the SHUTDOWN record"
                     ) -> tuple[dict, dict, dict, list[str], Optional[int]]:
     """Parse and evaluate H1. Returns the verdict ``history`` object, metrics,
     tripwires, notes and the first observed level (for history-only start).
 
     ``slice_at_s`` (v1.0.7, spec 5.4): in revival mode the caller passes the
-    SHUTDOWN control record's offset; events at offsets strictly beyond it are
-    dropped **before** window pairing, so post-revival charging/operator rows
-    cannot pollute the soak metrics, tripwires or the H2 cross-check
-    (F5/ADR-v107-C). ``span_s`` becomes the last kept event offset. When
-    control records exist the verdict gains a ``termination`` object naming
-    the shutdown, the slice, the revival START and the revival wall time (the
-    wall literal of the revival boot's ``TIME:`` record).
+    SHUTDOWN control record's offset (or, after the v1.0.7 validation-round-2
+    L1 extension, the ``stats=0:"shutdown"`` event's offset when the control
+    record is absent); events at offsets strictly beyond it are dropped
+    **before** window pairing, so post-revival charging/operator rows cannot
+    pollute the soak metrics, tripwires or the H2 cross-check (F5/ADR-v107-C).
+    ``slice_source`` names that boundary in the slice note. ``span_s``
+    becomes the last kept event offset. When control records exist the
+    verdict gains a ``termination`` object naming the shutdown, the slice,
+    the revival START and the revival wall time (the wall literal of the
+    revival boot's ``TIME:`` record).
     """
     parsed = parse_history(text, utc_offset)
     control: dict = parsed["control"]
@@ -1442,9 +1450,9 @@ def analyze_history(text: str, history_path: Path, utc_offset: str,
             span = events[-1].offset_s if events else 0.0
             notes.append(
                 "history: sliced at +"
-                f"{_out_number(round(slice_at_s, 1))} s on the SHUTDOWN "
-                f"record; {len(dropped)} post-revival event(s) excluded "
-                "from soak metrics")
+                f"{_out_number(round(slice_at_s, 1))} s on "
+                f"{slice_source}; {len(dropped)} post-revival event(s) "
+                "excluded from soak metrics")
         else:
             span = min(span, slice_at_s) if events else 0.0
     if control["shutdown_offsets_s"]:
@@ -2303,6 +2311,20 @@ def _boot_discontinuity(control: dict) -> bool:
         for start in starts)
 
 
+def _shutdown_token_offset(events: list[HistoryEvent]) -> Optional[float]:
+    """Last event carrying the ``stats=0:"shutdown"`` token, else ``None``.
+
+    Spec 5.4 extension (v1.0.7 validation round 2, L1): an alternate ROM
+    shape can drop the ``(8) SHUTDOWN`` control record while the event
+    stream still records the shutdown; the death slice then bounds at this
+    event's offset instead of leaving post-revival rows in the soak metrics.
+    """
+    for event in reversed(events):
+        if _HISTORY_SHUTDOWN_EVENT_TOKEN in event.tokens:
+            return event.offset_s
+    return None
+
+
 def _answered_grace_row(rows: list[Sample], target_ts: float, after_ts: float,
                         previous_realtime: float,
                         advancement_annulled: bool
@@ -2870,6 +2892,19 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     # mutually exclusive and each requires --revival and --history;
     # --revival without a mode flag is an error (explicit beats inferred --
     # the operator is attesting to the §9 state).
+    #
+    # D7 (v1.0.7 validation round 2, Karen M1): EXP-S1 and the §9 revival
+    # modes are both dispatch-first evaluation shapes; the originally
+    # committed build let a complete revival arg set reach the EXP-S1
+    # dispatch with exit 0 and a wrong-shape verdict (the revival mode was
+    # silently dropped). One guard, one shape per invocation: a reused shell
+    # history that mixes the flag families errors instead.
+    if args.exp_s1 and (args.death_procedure or args.late_contact
+                        or args.revival is not None):
+        sys.stderr.write(
+            "soak_analyze: --exp-s1 cannot be combined with --death-procedure,"
+            " --late-contact or --revival (one evaluation mode per run)\n")
+        return EXIT_IO
     if args.death_procedure and args.late_contact:
         sys.stderr.write(
             "soak_analyze: --death-procedure and --late-contact are mutually "
@@ -2990,11 +3025,24 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         control = parsed_history["control"]
         kind = revival_mode
         slice_at: Optional[float] = None
-        if kind == "death" and control["shutdown_offsets_s"]:
-            # Multi-boot histories are real: the LAST shutdown bounds the slice.
-            slice_at = control["shutdown_offsets_s"][-1]
+        slice_source = "the SHUTDOWN record"
+        if kind == "death":
+            if control["shutdown_offsets_s"]:
+                # Multi-boot histories are real: the LAST shutdown bounds the slice.
+                slice_at = control["shutdown_offsets_s"][-1]
+            else:
+                # Spec 5.4 extension (v1.0.7 validation round 2, L1): no
+                # control record, but the event stream may still carry the
+                # shutdown token; without the fallback the post-revival rows
+                # pollute the soak metrics. With neither shape the history
+                # is left whole (the honest degenerate case).
+                token_offset = _shutdown_token_offset(parsed_history["events"])
+                if token_offset is not None:
+                    slice_at = token_offset
+                    slice_source = "the stats=0:\"shutdown\" event"
         history_object, metrics, tripwires, notes, first_level = analyze_history(
-            history_text, args.history, utc_offset, slice_at_s=slice_at)
+            history_text, args.history, utc_offset, slice_at_s=slice_at,
+            slice_source=slice_source)
         metrics["M-SAMPLER"] = _sampler_metric([
             value for text in csv_texts
             for value in sampler_connect_values(text)

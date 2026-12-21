@@ -975,6 +975,44 @@ def test_control_records_multi_boot(tmp_path: Path) -> None:
                for reason in verdict["reasons"])
 
 
+def test_death_slice_falls_back_to_shutdown_event(tmp_path: Path) -> None:
+    """No (8) SHUTDOWN control record: the slice uses the shutdown token.
+
+    Spec 5.4 extension (v1.0.7 validation round 2, L1): an alternate ROM
+    history can carry only the ``stats=0:"shutdown"`` event. The death slice
+    must then bound at that event's offset — the same boundary the control
+    record marks — instead of leaving the post-revival rows in the soak
+    metrics (Karen E26: 497 events, awake 1429.0, M-SLEEP 99.24).
+    """
+    # The control record stripped from the death fixture: the only shutdown
+    # evidence left is the stats event one offset before it.
+    text = (FIXTURES / "death-revival-history.txt").read_text(encoding="utf-8")
+    stripped = "\n".join(
+        line for line in text.splitlines() if "(8) SHUTDOWN" not in line)
+    history = tmp_path / "history-no-shutdown-record.txt"
+    history.write_text(stripped + "\n", encoding="utf-8")
+    pack = list(DEATH_PACK)
+    pack[pack.index("--history") + 1] = history
+    verdict = _analyze(*pack)
+
+    # The fallback reproduces the control-record boundary: the kept event
+    # set, span and awake totals match test_history_slice_at_shutdown.
+    history_obj = verdict["history"]
+    assert history_obj["events"] == 148  # 157 total - 9 post-revival
+    assert history_obj["span_s"] == pytest.approx(180000.936)
+    assert history_obj["awake"]["total_s"] == pytest.approx(10368.6)
+    assert any(
+        'sliced at +180000.9 s on the stats=0:"shutdown" event; 9 post-revival'
+        in reason for reason in verdict["reasons"])
+    # No control records remain, so no termination can be claimed.
+    assert history_obj["termination"] is None
+    death = verdict["death"]
+    assert death["classification"] == "FAIL-exhaustion"  # level 2, D1a intact
+    assert death["band"] == "0-5"
+    assert death["terminal"]["shutdown_offset_s"] is None
+    assert death["terminal"]["tail_offset_s"] == pytest.approx(180000.936)
+
+
 def test_revival_cli_validation(tmp_path: Path) -> None:
     """Mode flags require --revival + --history; conflicting uses exit 1."""
     cases = [
@@ -1005,6 +1043,36 @@ def test_revival_cli_validation(tmp_path: Path) -> None:
         "--revival", FIXTURES / "death-revival-battery.txt",
     )
     assert orphan[0].returncode == 1
+
+
+def test_exp_s1_conflicts_with_revival_mode() -> None:
+    """--exp-s1 with any revival-mode flag exits 1; EXP-S1 never runs (D7).
+
+    The build Karen validated (2026-12-20, her M1) dispatched EXP-S1 with
+    exit 0 and silently dropped the revival flags when a complete revival
+    arg set was present. The guard must reject every combination of
+    --exp-s1 with --death-procedure, --late-contact or --revival, so each
+    case carries a complete revival arg set: without the guard the two
+    mode-flag cases would emit an EXP-S1 verdict with exit 0.
+    """
+    complete = [
+        "--exp-s1",
+        "--legs", FIXTURES / "exp-s1-transient.csv",
+        "--history", FIXTURES / "death-revival-history.txt",
+        "--revival", FIXTURES / "death-revival-battery.txt",
+    ]
+    cases = [
+        [*complete, "--death-procedure"],
+        [*complete, "--late-contact"],
+        complete,  # --exp-s1 x --revival without a mode flag
+    ]
+    for case in cases:
+        process, payload = _run_cli(*case)
+        assert process.returncode == 1, (case, payload)
+        # Nothing may be written: a wrong-shape EXP-S1 verdict was the
+        # validated defect, so none of the inputs may be read at all.
+        assert payload == {}, case
+        assert "--exp-s1 cannot be combined" in process.stderr, case
 
 
 def test_revival_privacy_lint(tmp_path: Path) -> None:

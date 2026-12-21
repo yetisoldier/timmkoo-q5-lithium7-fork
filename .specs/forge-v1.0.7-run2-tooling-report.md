@@ -320,7 +320,7 @@ committed run-2 inputs (`app_id`/MAC/IPv4/SSID); suite still **50 passed**.
 | D4 | Revival-mode verdict exposes `history.control` (shutdown/start offset lists + time-mark count) | The D1c discontinuity rule and the D1e SHUTDOWN-record fallback read the full control lists, but `evaluate_revival()`'s spec signature carries only `history_object`; exposing the compact lists there keeps the signature verbatim. The offsets also appear in `termination`, so nothing new leaves the analyzer numerically. (Recorded already in M4; repeated here as it is a JSON-shape extension.) |
 | D5 | Band strings `5-20` / `20-100` / `unknown` beyond the pinned `0-5` | The spec pins only run-2's band value; the other death cases (D1b–D1e) need a band field by the §5.6 shape. Choices documented in the report's M4 section. |
 | D6 | Late-contact with an un-answerable P2 anchor yields `INCOMPLETE` instead of an unspecified class | §5.6's late-contact table covers P2 pass/fail only; an unevaluable P2 with a passing P1 must not read PASS or FAIL-stability. `INCOMPLETE` is in the existing enum (§5.7: revival mode emits subsets of existing classes). Reason line explains it. |
-| D7 | `--death-procedure/--late-contact` combined with `--exp-s1`/`--legs` → exit 1 | CLI hygiene: two mutually incompatible evaluation modes must not silently drop one. The spec validates revival-mode flag conflicts but does not enumerate this combination. |
+| D7 | `--exp-s1` combined with any revival-mode flag (`--death-procedure` / `--late-contact` / `--revival`) → exit 1 before the EXP-S1 dispatch; `--legs` without `--exp-s1` → exit 1 | CLI hygiene: two mutually incompatible evaluation modes must not silently drop one. **Corrected 2026-12-20 (Karen's validation round 2, her M1):** the build this row originally described had no such guard — a reused shell history could silently run EXP-S1 with exit 0 and drop the revival mode — and the row's `--legs` half only exited 1 through the pre-existing pairing checks, which had masked the gap. The guard is now `main()`'s first CLI check and `test_exp_s1_conflicts_with_revival_mode` pins all three flag combinations; removing the guard reproduces Karen's exact defect (exit 0, `"mode": "exp-s1"` verdict emitted). See §"Validation fixes" below. |
 | D8 | The two §12 "derived-shape" tests (`test_death_procedure_mid_band`, `test_death_procedure_discontinuity`) build their variants from the death fixture pack in `tmp_path` | §9.1's fixture list is exhaustive (death + late-contact packs only); deriving the 12 %-level and crash-shaped variants keeps the committed fixture tree exactly as specified while still pinning the D1b/D1c rows. |
 | D9 | Closure commit intentionally NOT performed (two artifacts + one command deferred) | Task instruction: Hera supplies the P3 ≥ 90 % row; per gate §15/§5.1 the record must not close while P3 is `not-evaluated`. §10's closure files are otherwise prepared and the record documents the exact remaining steps. |
 
@@ -339,3 +339,114 @@ committed run-2 inputs (`app_id`/MAC/IPv4/SSID); suite still **50 passed**.
   (see M4 table) and is deterministic across repeat runs.
 - `git diff --stat manifests/ patches/` empty; no images built; stdlib-only;
   single-file analyzer preserved (plus the new canonical sampler file).
+
+## Validation fixes — Karen's v1.0.7 report (2026-12-20, round 2)
+
+Follow-up to Karen's
+`.specs/karen-v1.0.7-report.md` (defects M1, L1, I1, I2; her D7 "not
+implemented as described" row). One commit on `m7-wifi-rejoin`, targeted
+paths only. Constraints held: the 29 pre-existing regression pins and the 21
+v1.0.7 milestone pins remain untouched and green; `evaluate()`, thresholds,
+tolerances and the EXP-S1/A-SILENCE/lint code are unmodified; no fixture file
+is regenerated; the real run-2 verdict is byte-identical after the changes
+(proof below). Suite count is now **53 passed** (50 + 3 new pins); the
+"Final state" 50-passed record above describes the M5 build, not this one.
+
+### M1 (Karen) — the D7 guard actually exists now
+
+- `tests/soak/soak_analyze.py` `main()`: the first CLI-validation check is
+  now `--exp-s1` × {`--death-procedure`, `--late-contact`, `--revival`} →
+  `soak_analyze: --exp-s1 cannot be combined with --death-procedure,
+  --late-contact or --revival (one evaluation mode per run)` on stderr, exit
+  1, before the `run_exp_s1()` dispatch reads any input. Placing it first
+  gives every mixed-flag combination (including an incomplete one, e.g.
+  `--exp-s1 --death-procedure` alone) the same one-rule error instead of a
+  message from whichever older check happened to fire. The `--legs`
+  pairing messages are unchanged pre-existing behaviour and still exit 1.
+- `test_exp_s1_conflicts_with_revival_mode` pins all three flag
+  combinations, each with a **complete** revival arg set (legs + death
+  history + revival dump): without the guard, the two mode-flag cases reach
+  the dispatch and emit an EXP-S1 verdict with exit 0 — Karen's exact
+  probe — and the third must keep the guard's message, so reordering the
+  checks cannot re-mask the gap.
+- Verification (scratch copy in `/tmp`, worktree-free): with the guard
+  deleted, exactly this test is red, reproducing
+  `returncode 0, "mode": "exp-s1"` with a full legs verdict; the other 52
+  stay green. The Forge report's D7 row above is corrected accordingly — it
+  now describes the implemented guard and names the gap the original claim
+  hid.
+
+### L1 (Karen) — death-slice fallback to the shutdown token (spec §5.4 extension)
+
+- When a death-mode history has no `(8) SHUTDOWN` control record, `main()`
+  now falls back to the last event carrying the `stats=0:"shutdown"` token
+  (`_shutdown_token_offset()` over `parse_history()`'s events) and slices
+  there; `analyze_history()` gains nothing beyond an optional
+  `slice_source="the SHUTDOWN record"` argument so the slice note names the
+  boundary it actually used. The control-record path — run 2's shape — is
+  byte-for-byte unchanged, which is what keeps the committed run-2 verdict
+  identical.
+- With **neither** control record nor token the history is left whole (the
+  honest degenerate case Karen's E13 already covers), `termination` stays
+  `null` (nothing may be claimable that no record evidences) and the D1e
+  classification fallback is untouched — only the metrics/slice degrade no
+  longer. The fallback applies in death mode only; late-contact legitimately
+  does not slice.
+- Karen's E26 probe re-run as a full invocation (real run-2 artifacts, the
+  committed-style CSV set + history with the control record stripped, level
+  2 dump): pre-fix 497 events / span 188491.479 / awake 1429.0 / M-SLEEP
+  99.24 / crosscheck delta 46.5 (`termination: null`) — her numbers exactly;
+  post-fix 450 events / span 188400.936 / awake 1338.5 / M-SLEEP 99.29 /
+  delta −44.0 / class FAIL-exhaustion band 0-5 — the control-record run's
+  own metrics, with the slice note
+  `history: sliced at +188400.9 s on the stats=0:"shutdown" event; 47
+  post-revival event(s) excluded from soak metrics`.
+- `test_death_slice_falls_back_to_shutdown_event` derives the variant in
+  `tmp_path` by stripping the control-record line from the committed death
+  fixture (the same derived-shape precedent as D8) and pins the sliced
+  counts, the `stats`-token note wording, `termination: null`,
+  `terminal.shutdown_offset_s: null` and the intact D1a classification.
+  Deleting the fallback turns exactly this test red (157 == 148 assertion —
+  the polluted count).
+
+### I1 (Karen) — gate §9.6 wording
+
+- `docs/validation/soak-gate-48h.md` §9.6: the dead-device clause now reads
+  "`FAIL-stability` (> 20 % — D1c with a boot discontinuity, D1d without
+  one, where the reason line records the conflict and escalates) per the
+  normative §9.3 table (D1a–D1e)", so the reachable D1d row is inside the
+  summary sentence and the §9.3 pointer is explicit. No other gate-doc text
+  touched (§9.3's D1e note left as-is by task scope).
+
+### I2 (Karen) — sampler adb-missing guard
+
+- `tests/soak/pull_v2.py` `main()`: the `adb connect` call is wrapped so a
+  missing binary prints `pull_v2.py: adb binary not found: <ADB> (device
+  destination <DEV>; set ADB and Q5_ADB_DEV in the environment); no row
+  written` and exits 1 instead of the raw `FileNotFoundError` traceback.
+  The CSV contract and every subsequent call are untouched; the
+  `adb()` helper already swallowed transport errors, so only this one
+  unguarded call changed. Recorded here because `test_pull_v2.py` gains the
+  pin: `test_sampler_missing_adb_clean_error` runs the sampler with `ADB`
+  pointing at a nonexistent path and asserts exit 1, the message, no
+  traceback and no CSV row.
+- Unfix check: with the try/except removed, exactly that test is red
+  (traceback present, message absent).
+
+### Re-verification summary
+
+- `env -u PYTHONPATH python3 -m pytest tests/soak -q` → **53 passed**
+  (29 pre-existing + 21 milestone + 3 new).
+- Real run-2 invocation (M4 shape, both CSVs, no sidecar dir), two repeats,
+  byte-identical to each other **and** to the pre-fix baseline:
+  `md5 4700e7b5813ccd7373c64b4e345f2e57`, 36995 bytes (`cmp` clean).
+- Committed-artifact invocation (the six §10 files as committed, charging
+  CSV only): `md5 5821ddce01b00402943015bc0600c3d0`, `cmp` clean vs the
+  pre-fix baseline.
+- Unfix checks for all three code fixes each flipped exactly one test
+  (the new pin) with the other 52 green — the pins are surgical.
+- Scope: `manifests/`, `patches/`, fixtures, CSV/H1/H2/battery artifacts and
+  the run-2 closure files untouched; stdlib-only; no changed file introduces
+  a new privacy-lint finding (checked HEAD→working finding-set diff for all
+  six files; the only pre-existing findings are the accepted dotted-token
+  shape class, e.g. `v1.0.7`, and the fixtures' reserved-range bait).
