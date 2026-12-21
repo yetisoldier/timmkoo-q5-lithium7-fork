@@ -1,4 +1,4 @@
-# Install stable v1.0.1 or experimental v1.0.5 on Q5 Gen 7 (Q5 Mint)
+# Install stable v1.0.1 or v1.0.5 on Q5 Gen 7 (Q5 Mint)
 
 Only for the **MT6582, 480×800 Mint-style Q5 with one front Home circle**.
 Read the README's compatibility and known-limits sections first.
@@ -11,10 +11,10 @@ Read the README's compatibility and known-limits sections first.
    keys for adopted/encrypted microSD storage. Remove portable microSD cards.
 3. Download the firmware ZIP and matching `.zip.sha256` sidecar for the version
    you choose from [Releases](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases).
-   v1.0.1 is the last complete stable bundle; v1.0.5 is experimental. GitHub's
+   The v1.0.7 release uses the v1.0.5 ZIP (same images); the older stable bundle is v1.0.1. GitHub's
    automatic **Source code** ZIP is not firmware.
 4. Compare the **entire** SHA-256 with that version's sidecar, then extract.
-   For the experimental v1.0.5 bundle on Windows:
+   For the v1.0.5 bundle on Windows:
 
    ```powershell
    Get-FileHash .\Q5-Gen7-Lithium7-v1.0.5.zip -Algorithm SHA256

@@ -4,9 +4,9 @@ Android 7.1.2 for the **TIMMKOO Q5 Gen 7**, also called **Q5 Mint**. This port
 brings the Mint-style Q5's touchscreen, Home button, speaker and FM radio to
 Lithium 7, with a blue DJ gnome boot screen and wallpaper.
 
-**v1.0.5 is an experimental prerelease. Stable-release validation is pending.**
-See [Releases](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases) for the prerelease and its checksum. The last complete stable firmware bundle is [v1.0.1](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/tag/v1.0.1); v1.0.3 is a boot-only update.
-[Installation](docs/INSTALL.md) · [v1.0.5 prerelease notes](docs/releases/v1.0.5.md)
+**v1.0.7 is the current release; the firmware bundle is still the v1.0.5 ZIP (same images, checksum on that release page); 48 h battery/standby accepted by the owner; second-network auto-rejoin still pending.**
+See [Releases](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases) for the release and its checksum. The last complete stable firmware bundle is [v1.0.1](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/tag/v1.0.1); v1.0.3 is a boot-only update.
+[Installation](docs/INSTALL.md) · [v1.0.5 release notes](docs/releases/v1.0.5.md)
 
 ## Is this for my Q5?
 
@@ -41,9 +41,9 @@ and Mint partition layout before flashing.
 - Hardware H.264 playback tested at 720p; the tested 1080p file uses software
   decoding. Other formats/profiles depend on their codecs.
 - USB file transfer: select **Transfer files** from the USB connection options.
-- Wi-Fi with a persistent fallback address and bounded startup recovery. v1.0.5 (prerelease) includes a repaired automatic-rejoin helper that handles history-rich network dumps; the second-network scenario and 48-hour soak remain pending (see [prerelease notes](docs/releases/v1.0.5.md)).
+- Wi-Fi with a persistent fallback address and bounded startup recovery. v1.0.5 includes a repaired automatic-rejoin helper that handles history-rich network dumps; the second-network scenario remains pending (see [release notes](docs/releases/v1.0.5.md)), while the 48-hour soak is accepted by the owner in v1.0.7.
 - Wi-Fi-only Android configuration: SIM/call features and lock-screen notices disabled. v1.0.5 disables two unused modem daemons at boot to reduce noise.
-- Persistent zram activation (v1.0.5 prerelease); performance and battery impact are unmeasured.
+- Persistent zram activation (v1.0.5); performance and battery impact are unmeasured.
 - Internal/microSD storage and Android music/gallery tools.
 
 - Blue gnome boot artwork/default wallpaper; the false Lawnfeed prompt removed.
@@ -64,7 +64,7 @@ Taken from the clean v1.0.0 installation on the tested Q5.
 
 ## Installation
 
-For the **experimental v1.0.5 prerelease**, download its firmware ZIP and matching checksum from [Releases](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases). The last complete stable bundle is v1.0.1. Verify the checksum before extracting; GitHub's automatic **Source code** downloads are not flashable firmware.
+For the **v1.0.7 release**, download the [v1.0.5 firmware ZIP](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/download/v1.0.5/Q5-Gen7-Lithium7-v1.0.5.zip) and its checksum from the [v1.0.5 release page](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/tag/v1.0.5); v1.0.7 ships the same images. The older stable bundle is v1.0.1. Verify the checksum before extracting; GitHub's automatic **Source code** downloads are not flashable firmware.
 
 A data-preserving v1.0.5 upgrade is supported **only from an installed v1.0.4** on the exact Mint-style hardware, using the included TWRP/ADB installer. The v1.0.0→v1.0.1 path belongs to the older stable bundle; do not infer it can target v1.0.5. Back up first. Moving from Mint or another ROM requires a reviewed clean-install procedure, which erases internal data.
 
@@ -112,9 +112,9 @@ recording/playback and FM headphone reception. USB transfer, network access,
 storage and the stated video cases were also tested. This first release does
 not claim every Android feature or third-party app has been validated.
 
-**v1.0.5 Prerelease Limitations:**
+**v1.0.7 Release Limitations:**
 - The second-AP control was inconclusive; helper-attributed auto recovery is not yet proven.
-- 48-hour unplugged battery/Wi-Fi soak is outstanding.
+- 48-hour unplugged battery/Wi-Fi soak is accepted by the owner (v1.0.7).
 - Touch/Home gestures, specific speaker vs headphones, FM, MTP, video and Apple Music-specific streaming remain unverified on this build.
 - Adopted mount exists but contents are untested.
 
