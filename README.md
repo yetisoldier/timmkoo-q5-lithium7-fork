@@ -4,8 +4,9 @@ Android 7.1.2 for the **TIMMKOO Q5 Gen 7**, also called **Q5 Mint**. This port
 brings the Mint-style Q5's touchscreen, Home button, speaker and FM radio to
 Lithium 7, with a blue DJ gnome boot screen and wallpaper.
 
-**v1.0.7 is the current release; the firmware bundle is still the v1.0.5 ZIP (same images, checksum on that release page); 48 h battery/standby accepted by the owner; second-network auto-rejoin still pending.**
-See [Releases](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases) for the release and its checksum. The last complete stable firmware bundle is [v1.0.1](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/tag/v1.0.1); v1.0.3 is a boot-only update.
+**v1.0.8 is an optional boot-only update for Q5 Gen 7 / Mint on the exact Lithium 7 v1.0.5 base. Battery-percentage accuracy is unverified; the OEM curve may over-report remaining charge.**
+See the [v1.0.8 release notes](docs/releases/v1.0.8.md) for the accuracy warning, prerequisites, checksums and rollback. For a full install, use the existing v1.0.5 firmware bundle instead.
+The last complete stable firmware bundle is [v1.0.1](https://github.com/yetisoldier/timmkoo-q5-lithium7-fork/releases/tag/v1.0.1); v1.0.3 is a boot-only update.
 [Installation](docs/INSTALL.md) · [v1.0.5 release notes](docs/releases/v1.0.5.md)
 
 ## Is this for my Q5?

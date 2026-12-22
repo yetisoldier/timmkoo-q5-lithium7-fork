@@ -1,0 +1,17 @@
+{
+  "release": "v1.0.8",
+  "scope": "D50 boot-only update on the exact Lithium 7 v1.0.5 base",
+  "candidate_sha256": "e4898c8251d4104907f34e2f3d3e8d3219aa00d13570ea96eb844197652190aa",
+  "rollback_sha256": "510c6a57bcbc563a17f6041129dadaa3cd3a1e35688b9529c725cff042e76cf2",
+  "host": {
+    "verdict": "PASS pre-write scope and exact artifact, with deployment conditions",
+    "checks": ["D50 data lock and six negative fixtures", "104 rows in all eight compiled OEM tables", "exact v1.0.5 ramdisk preserved", "reviewed fixed-length boot-only operator", "unchanged Qmax and charging thresholds"]
+  },
+  "devices": [
+    {"unit": "Q5 Gen 7 A", "boot_partition_readback": "exact match", "android_boot_completed": true, "d50_kernel_observed": true, "app_inventory_unchanged": true, "launcher_rendered": true, "usb_battery_status": "charging", "reported_level_percent": 85, "reported_voltage_mv": 3991},
+    {"unit": "Q5 Gen 7 B", "boot_partition_readback": "exact match", "android_boot_completed": true, "d50_kernel_observed": true, "app_inventory_unchanged": true, "usb_battery_status": "full", "reported_level_percent": 100, "reported_voltage_mv": 4121}
+  ],
+  "not_established": ["improved battery-percentage accuracy", "unplugged discharge profile", "sustained charging behaviour", "app playback", "app or peripheral regression clearance", "compatibility with other hardware revisions"],
+  "accuracy_warning": "Host-side comparison with one unit's measured discharge found up to 39.3 percentage points of overestimation. This is not a live D50 measurement.",
+  "publication_decision": "Owner explicitly approved regular publication with the accuracy warning prominent; this does not change any test verdict."
+}

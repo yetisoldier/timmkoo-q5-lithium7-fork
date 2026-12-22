@@ -1,0 +1,18 @@
+Q5-WV8.02 OEM gauge-table readback fixture (D50 input, pinned)
+================================================================
+
+source_json   : patches/kernel/calibration/oem-wv802-gauge-tables.json
+json_sha256   : d41acdcdf57d913edd672102ff7229107bc452416b1edacdc7abb19a87b34329
+source_boot   : boot.img in the published Lithium 7 v1.0.5 release
+boot_sha256   : 510c6a57bcbc563a17f6041129dadaa3cd3a1e35688b9529c725cff042e76cf2
+provenance    : OEM WV8.02 readback; verified selector functions, voltage and
+                resistance table lengths, and matching runtime scratch sizes.
+firmware      : Q5-WV8.02, Linux 3.4.67
+row_count     : 104 rows per factory table
+selectors     : 110, 0, 25, 50; all four battery and R copies are byte-identical
+qmax_reported : fgauge_get_Q_max = 1800, fgauge_get_Q_max_high_current = 1800
+qmax_used     : NOT USED. D50 keeps the installed Lithium Q_MAX_* = 2000 x8
+                (Bob final addendum; 1800 is a dump value, not a measured rating).
+
+The JSON fixture is a byte-exact copy of the verified calibration data. The
+D50 generator and gate check its pinned SHA-256. Do not edit it in place.

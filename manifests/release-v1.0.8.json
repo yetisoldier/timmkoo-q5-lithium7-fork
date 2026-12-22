@@ -1,0 +1,10 @@
+{
+  "release": "v1.0.8",
+  "type": "boot-only",
+  "requires_exact_boot_from": "v1.0.5",
+  "kernel_delta": "D50",
+  "kernel_series": "build/kernel-d50.series",
+  "asset": {"name": "Q5-Lithium7-v1.0.8-boot-only.zip", "size": 11345797, "sha256": "f233ec5cc4354e5c49d9d03a48714d86cfd9f2ed3c8f2cd9677c0757c52fea5e"},
+  "candidate_boot_sha256": "e4898c8251d4104907f34e2f3d3e8d3219aa00d13570ea96eb844197652190aa",
+  "v1.0.5_rollback_boot_sha256": "510c6a57bcbc563a17f6041129dadaa3cd3a1e35688b9529c725cff042e76cf2"
+}

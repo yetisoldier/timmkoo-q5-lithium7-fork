@@ -6,7 +6,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 checkout=$(realpath "${1:?kernel checkout required}")
 base_boot=$(realpath "${2:?backed-up Android-v0 MTK boot image required}")
 tag=${Q5_KERNEL_TAG:-d39}
-case "$tag" in d36|d37|d38|d39|d40|d41|d42|d43|d46|d47|d49) ;; *) echo "Unsupported kernel tag" >&2; exit 1;; esac
+case "$tag" in d36|d37|d38|d39|d40|d41|d42|d43|d46|d47|d49|d50) ;; *) echo "Unsupported kernel tag" >&2; exit 1;; esac
 work=${Q5_BUILD_WORK:-"$repo/work/$tag"}
 mkdir -p "$repo/out"
 python3 "$repo/build/prepare_kernel.py" "$checkout" "$work" --series "$repo/build/kernel-$tag.series" > "$repo/out/$tag-prepare.log"
@@ -24,10 +24,10 @@ if [ "$tag" != d36 ] && [ "$tag" != d37 ] && [ "$tag" != d38 ]; then
 else
     python3 "$repo/build/test_touch_key_protocol.py" "$kernel" --legacy-reporting
 fi
-if [ "$tag" = d43 ] || [ "$tag" = d47 ] || [ "$tag" = d49 ]; then
+if [ "$tag" = d43 ] || [ "$tag" = d47 ] || [ "$tag" = d49 ] || [ "$tag" = d50 ]; then
     python3 "$repo/build/test_wifi_mac.py" "$kernel"
 fi
-if [ "$tag" = d46 ] || [ "$tag" = d47 ] || [ "$tag" = d49 ]; then
+if [ "$tag" = d46 ] || [ "$tag" = d47 ] || [ "$tag" = d49 ] || [ "$tag" = d50 ]; then
     # D45/D46 invariant gates (patches/kernel/DELTA-NOTES.md entries — build
     # aborts on any failure; spec .specs/bob-m5-power-audio-spec.md §5.1.1–§5.1.3).
     # (1) the PMIC rstkey→VOLDOWN map is gone from the Q5 board header.
@@ -90,7 +90,7 @@ if [ "$tag" = d46 ] || [ "$tag" = d47 ] || [ "$tag" = d49 ]; then
     # G-B2: the kpd glitch-filter host test (runs before the zImage build).
     python3 "$repo/build/test_kpd_filter.py" "$kernel"
 fi
-if [ "$tag" = d47 ] || [ "$tag" = d49 ]; then
+if [ "$tag" = d47 ] || [ "$tag" = d49 ] || [ "$tag" = d50 ]; then
     # D47 gates (m6 stable-mac — build aborts on any failure;
     # spec .specs/bob-m6-stable-mac-spec.md §5.6; the wifi-mac host test
     # (gates 9–10) already ran above via the shared d43/d47 branch).
@@ -163,6 +163,37 @@ if [ "$tag" = d49 ]; then
     # re-derived gauge tables.
     if cmp -s "$table" "$kernel/arch/arm/mach-mt6582/a106/power/cust_battery_meter_table.h"; then
         echo "D49 supersession gate: q5 table is still a verbatim a106 clone" >&2; exit 1
+    fi
+fi
+if [ "$tag" = d50 ]; then
+    # D50 gates (OEM Q5-WV8.02 factory gauge tables — build aborts on any
+    # failure; spec .specs/hera-d50-oem-implementation.md). The d50 tree is
+    # delta-identical to d47 outside the board power data header, so every
+    # d47 gate above was re-run for d50 too; the d49-only 75-row gauge gates
+    # are intentionally not inherited.
+    table="$kernel/arch/arm/mach-mt6582/q5/power/cust_battery_meter_table.h"
+    # (1) data lock: exact OEM arrays, 104-row zero scratch buffers, exhaustive
+    # first-match division proof, Q_MAX 2000 x8, scope vs the a106 clone.
+    python3 "$repo/build/check_gauge_d50_data.py" "$kernel" \
+        --patch "$repo/patches/kernel/D50-oem-wv802-gauge-calibration.patch"
+    # (2) series invariant: d47 series verbatim + exactly one appended D50 patch.
+    head -n -1 "$repo/build/kernel-$tag.series" | cmp -s - "$repo/build/kernel-d47.series" \
+        || { echo "D50 series gate: d50 series is not d47 + one appended patch" >&2; exit 1; }
+    [ "$(tail -n 1 "$repo/build/kernel-$tag.series")" = \
+        'D50-oem-wv802-gauge-calibration.patch' ] \
+        || { echo "D50 series gate: last patch is not the D50 calibration patch" >&2; exit 1; }
+    # (3) scope gate: only the board table header; no defconfig.
+    series_last=$(tail -n 1 "$repo/build/kernel-$tag.series")
+    files=$(grep '^--- a/' "$repo/patches/kernel/$series_last" | sed 's|^--- a/||' | sort -u)
+    one=$(printf '%s\n' 'arch/arm/mach-mt6582/q5/power/cust_battery_meter_table.h')
+    [ "$files" = "$one" ] \
+        || { echo "D50 scope gate failed: $series_last touches $files" >&2; exit 1; }
+    if grep -q -- '^--- a/arch/arm/configs/' "$repo/patches/kernel/$series_last"; then
+        echo "D50 gate: $series_last must not touch arch/arm/configs/" >&2; exit 1
+    fi
+    # (4) supersession gate: the table is no longer the D5 verbatim a106 clone.
+    if cmp -s "$table" "$kernel/arch/arm/mach-mt6582/a106/power/cust_battery_meter_table.h"; then
+        echo "D50 supersession gate: q5 table is still a verbatim a106 clone" >&2; exit 1
     fi
 fi
 export KBUILD_BUILD_USER=codex KBUILD_BUILD_HOST="q5-$tag" KBUILD_BUILD_VERSION=1
