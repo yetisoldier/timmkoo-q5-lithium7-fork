@@ -77,8 +77,7 @@ an ADB/recovery installer. Only **BOOTIMG, ANDROID and LOGO** are selected.
 No preloader, bootloader, partition table, recovery, userdata, NVRAM or
 calibration image is included.
 
-Follow the [installation guide](docs/INSTALL.md) for the tested ADB/TWRP method
-or the SP Flash Tool alternative. **Never choose Format All or Firmware
+Starting on OEM firmware with no ADB? Use the [stock-to-Lithium walkthrough](docs/INSTALL.md#method-1-start-from-oem-firmware-no-adb-required). It covers the OEM backup, WV8.00 bootstrap, TWRP and final clean install. If you already have compatible TWRP, start at [Method 2](docs/INSTALL.md#method-2-existing-compatible-twrp-and-adb-method-a). **Never choose Format All or Firmware
 Upgrade, or add a preloader from another package.** This is an image bundle,
 not a ZIP to install through TWRP's Install ZIP screen.
 

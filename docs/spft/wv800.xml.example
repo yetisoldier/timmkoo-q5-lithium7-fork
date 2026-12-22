@@ -1,0 +1,41 @@
+<?xml version='1.0' encoding='utf-8'?>
+<flashtool-config version="2.0">
+  <general>
+    <chip-name>MT6582</chip-name>
+    <storage-type>EMMC</storage-type>
+    <download-agent>/REPLACE/TOOL/MTK_AllInOne_DA.bin</download-agent>
+    <scatter>/REPLACE/WORK/MT6582_live_scatter.txt</scatter>
+    <rom-list>
+      <rom index="0" partition="PRELOADER" enable="false">NONE</rom>
+      <rom index="1" partition="MBR" enable="false">NONE</rom>
+      <rom index="2" partition="EBR1" enable="false">NONE</rom>
+      <rom index="3" partition="PRO_INFO" enable="false">NONE</rom>
+      <rom index="4" partition="NVRAM" enable="false">NONE</rom>
+      <rom index="5" partition="PROTECT_F" enable="false">NONE</rom>
+      <rom index="6" partition="PROTECT_S" enable="false">NONE</rom>
+      <rom index="7" partition="SECCFG" enable="false">NONE</rom>
+      <rom index="8" partition="UBOOT" enable="false">NONE</rom>
+      <rom index="9" partition="BOOTIMG" enable="true">/REPLACE/INPUT/boot.img</rom>
+      <rom index="10" partition="RECOVERY" enable="false">NONE</rom>
+      <rom index="11" partition="SEC_RO" enable="false">NONE</rom>
+      <rom index="12" partition="MISC" enable="false">NONE</rom>
+      <rom index="13" partition="LOGO" enable="false">NONE</rom>
+      <rom index="14" partition="EXPDB" enable="false">NONE</rom>
+      <rom index="15" partition="ANDROID" enable="true">/REPLACE/INPUT/system.img</rom>
+      <rom index="16" partition="CACHE" enable="false">NONE</rom>
+      <rom index="17" partition="USRDATA" enable="false">NONE</rom>
+    </rom-list>
+    <connection type="BromUSB" high-speed="true" power="AutoDetect" without-battery="false" timeout-count="180000" com-port="" />
+    <checksum-level>both</checksum-level>
+  </general>
+  <commands>
+    <download-only />
+    <readback>
+      <physical-readback is-physical-readback="false" />
+      <readback-list>
+        <readback-rom-item readback-enable="true" readback-index="0" start-address="0x3180000" readback-length="0x1000000" part-id="8" addr-flag="NUTL_ADDR_LOGICAL" readback-partion="BOOTIMG">/REPLACE/READBACK/wv800-verified-boot.img</readback-rom-item>
+        <readback-rom-item readback-enable="true" readback-index="1" start-address="0x6500000" readback-length="0x33400000" part-id="8" addr-flag="NUTL_ADDR_LOGICAL" readback-partion="ANDROID">/REPLACE/READBACK/wv800-verified-system.img</readback-rom-item>
+      </readback-list>
+    </readback>
+  </commands>
+</flashtool-config>
